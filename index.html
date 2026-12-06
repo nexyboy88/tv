@@ -186,10 +186,27 @@
   .mb-big { font-size: 30px; font-weight: 600; white-space: nowrap; }
   .mb-small { font-size: 20px; font-weight: 500; color: var(--muted); }
   .seg.one .si { display: inline-flex; vertical-align: -4px; margin-right: 8px; color: var(--accent); }
-  .seg.one .sp { display: inline-block; width: 26px; }
-  .seg.one .cam { flex: none; display: flex; flex-direction: column; align-items: center; }
-  .seg.one .cam img { width: 170px; height: 62px; object-fit: cover; object-position: 50% 40%; border-radius: 8px; opacity: 0.92; }
-  .seg.one .cam-tx { font-size: 12px; line-height: 1; font-weight: 600; letter-spacing: 0.08em; color: var(--muted); margin-top: 3px; }
+  .seg.one .sp { display: inline-block; width: 40px; }
+  .seg.one.snow { width: 1270px; margin-left: -635px; }
+  .seg.one.snow .col, .seg.one.snow .ic2 { display: none !important; }
+  .mb-snow { flex-direction: row; }
+  .snowrow { display: flex; align-items: center; gap: 22px; white-space: nowrap; }
+  .snowrow .sn-r { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; text-align: left; }
+  .snowrow .sn-name { font-size: 17px; font-weight: 400; letter-spacing: 0.6em; text-transform: uppercase; color: var(--accent); padding-left: 4px; }
+  .snowrow .sn-l { display: flex; align-items: center; gap: 30px; }
+  .snowrow .cam { position: relative; flex: none; display: block; }
+  .snowrow .cam img { display: block; width: 214px; height: 80px; object-fit: cover; object-position: 50% 45%; border-radius: 10px; }
+  .snowrow .cam-tx { position: absolute; left: 6px; bottom: 5px; padding: 2px 8px; border-radius: 6px; background: rgba(0,0,0,0.55); color: #fff; font-size: 14px; font-weight: 700; }
+  .snowrow .sn-it { display: flex; align-items: center; gap: 12px; }
+  .snowrow .sn-v { display: flex; flex-direction: column; align-items: flex-start; line-height: 1.05; }
+  .snowrow .sn-v > span { font-size: 36px; font-weight: 600; white-space: nowrap; }
+  .snowrow .sn-v b { font-weight: 800; margin-right: 12px; }
+  .snowrow .sn-v small { font-size: 17px; font-weight: 600; color: var(--muted); white-space: nowrap; }
+  .snowrow .si { display: flex; width: 60px; height: 60px; border-radius: 50%; background: rgba(var(--wood), 0.35); align-items: center; justify-content: center; color: var(--accent); }
+  .snowrow .sn-cd { display: flex; flex-direction: column; align-items: flex-end; line-height: 1.05; color: var(--accent); text-transform: uppercase; }
+  .snowrow .sn-cd b { font-size: 34px; font-weight: 800; letter-spacing: 0.04em; }
+  .snowrow .sn-cd span { font-size: 17px; font-weight: 700; letter-spacing: 0.06em; white-space: nowrap; }
+  .snowrow .sn-cd b { white-space: nowrap; }
   .seg.morning.am .mb-news { position: absolute; top: 0; bottom: 0; right: 0; flex-direction: row; align-items: center; justify-content: flex-start; }   /* morgen: starter midt over kalenderens 3. dag */
 
   /* ===== Bunden: 3 familiebilleder fra Google Fotos ===== */
@@ -1179,8 +1196,8 @@ var STRIP_KINDS = {
   birth:   { label: 'FØDSELSDAG',    icon: 'cake' },
   snow:    { label: 'SNE I CANAZEI', icon: 'snowflake' }
 };
-/* Sne i Canazei: kører med i båndet fra 1. januar til afgang fredag i uge 6. Snedybden er et skøn fra vejrmodellen (Open-Meteo). */
-var SNOW_TRIP = { from: '2027-01-01', depart: '2027-02-12',
+/* Sne i Canazei: kører med i båndet fra 6. december til afgang fredag i uge 6. Snedybden er et skøn fra vejrmodellen (Open-Meteo). */
+var SNOW_TRIP = { from: '2026-12-06', depart: '2027-02-12',
   dal: { lat: 46.476, lon: 11.771, elev: 1465 },    // Canazei by
   top: { lat: 46.497, lon: 11.812, elev: 2950 } };  // Sass Pordoi
 var SNOW = null;
@@ -1190,20 +1207,45 @@ ICONS.house = '<path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V21h14V9.5"/><path d
 // Lille webcambillede ved siden af snehøjden: Passo Pordoi (Panomax). Først i går kl. 12 fra arkivet – ellers det seneste billede.
 var CAM = { base: 'https://panodata.panomax.com/cams/1343/', latest: 'forcella_pordoi.jpg' };
 function camImg() {
-  var y = new Date(Date.now() - 86400000), p = dayKey(y).replace(/-/g, '/');
+  var today = new Date().getHours() >= 13;   // efter kl. 13: dagens billede kl. 12 – ellers gårsdagens
+  var y = today ? new Date() : new Date(Date.now() - 86400000), p = dayKey(y).replace(/-/g, '/');
   var arch = CAM.base + p + '/12-00-00_default.jpg';
   return '<span class="cam"><img src="' + arch + '" onerror="if(!this.dataset.f){this.dataset.f=1;this.src=\'' + CAM.base + CAM.latest +
-    '\';this.nextSibling.textContent=\'Pordoi nu\';}else{this.parentNode.style.display=\'none\';}">' +
-    '<span class="cam-tx">Pordoi i går kl. 12</span></span>';
+    '\';this.nextSibling.textContent=\'Lige nu\';}else{this.parentNode.style.display=\'none\';}">' +
+    '<span class="cam-tx">' + (today ? 'I dag' : 'I går') + ' kl. 12</span></span>';
+}
+function snowRow(v) {   // sne-linjen: nedtælling · webcam · top · dal (bruges i båndet og i aftenskemaet)
+  var dleft = Math.round((new Date(SNOW_TRIP.depart + 'T12:00:00') - new Date()) / 86400000);
+  var si = function (name) { return '<span class="si">' + svg(name, 36, 'currentColor', 2) + '</span>'; };
+  var row = document.createElement('div'); row.className = 'snowrow';   // én linje: CANAZEI · webcam · top · dal · nedtælling
+  var it = function (icon, s, elev) { return '<span class="sn-it">' + si(icon) + '<span class="sn-v"><span><b>' + s.cm + ' cm</b>' + s.t12 + '°</span><small>' + elev + '</small></span></span>'; };
+  row.innerHTML = '<span class="sn-cd">' + (dleft > 0 ? '<b>' + dleft + ' dage</b><span>til Canazei</span>' : '<b>God tur</b><span>i Canazei</span>') + '</span>' +
+    camImg() + '<div class="sn-r"><div class="sn-l">' +
+    it('mountainSnow', v.top, '2.950 m · Sass Pordoi') + it('house', v.dal, '1.465 m · Canazei by') +
+    '</div></div>';
+  return row;
+}
+function fitSnow(row) {   // underteksten fylder samme bredde som linjen over (nedtælling og højdemeter)
+  if (!row) return;
+  [['.sn-cd', 'b', 'span'], ['.sn-v', 'span', 'small']].forEach(function (p) {
+    row.querySelectorAll(p[0]).forEach(function (box) {
+      var top = box.querySelector(p[1]), low = box.querySelector(p[2]); if (!top || !low) return;
+      low.style.fontSize = ''; low.style.letterSpacing = '0';
+      var w1 = top.getBoundingClientRect().width, w2 = low.getBoundingClientRect().width, fs = parseFloat(getComputedStyle(low).fontSize);
+      if (w1 && w2) low.style.fontSize = Math.min(fs * w1 / w2, fs * 1.6).toFixed(1) + 'px';
+    });
+  });
 }
 function snowActive() { var d = dayKey(new Date()); return d >= SNOW_TRIP.from && d <= SNOW_TRIP.depart; }
 function loadSnow() {
   if (!snowActive()) return;
   function one(p) {
     return fetch('https://api.open-meteo.com/v1/forecast?latitude=' + p.lat + '&longitude=' + p.lon + '&elevation=' + p.elev +
-      '&current=temperature_2m,snow_depth,weather_code&daily=weather_code,temperature_2m_max,temperature_2m_min,snowfall_sum&timezone=Europe%2FRome&forecast_days=2')
+      '&current=temperature_2m,snow_depth,weather_code&hourly=temperature_2m&daily=weather_code,temperature_2m_max,temperature_2m_min,snowfall_sum&timezone=Europe%2FRome&forecast_days=2')
       .then(function (r) { return r.json(); }).then(function (j) {
+        var i12 = j.hourly && j.hourly.time ? j.hourly.time.indexOf(dayKey(new Date()) + 'T12:00') : -1;   // temperaturen kl. 12 i dag
         return { cm: Math.round((j.current.snow_depth || 0) * 100), code: j.daily.weather_code[0],
+          t12: i12 >= 0 ? Math.round(j.hourly.temperature_2m[i12]) : Math.round(j.current.temperature_2m),
           min: Math.round(j.daily.temperature_2m_min[0]), max: Math.round(j.daily.temperature_2m_max[0]), newSnow: Math.round(j.daily.snowfall_sum[1] || 0) };
       });
   }
@@ -1246,7 +1288,7 @@ function renderStrip() {
   var n = stripIdx % kinds.length, key = kinds[n], v = stripItem(key);
   var seg = document.querySelector('.seg.one'), q = $('t0'), sub = $('s0'), lab = STRIP_KINDS[key].label;
   sub.className = 'sub'; sub.textContent = '';
-  var oldCam = seg.querySelector('.cam'); if (oldCam) oldCam.remove();   // webcam vises kun ved sne-indslaget
+  var oldRow = seg.querySelector('.snowrow'); if (oldRow) oldRow.remove(); seg.classList.remove('snow');   // sne-linjen vises kun ved sne-indslaget   // webcam vises kun ved sne-indslaget
   if (key === 'joke') { q.textContent = v[0]; sub.textContent = v[1] || ''; sub.className = 'sub joke'; }
   else if (key === 'quote') { q.textContent = '»' + v[0] + '«'; sub.textContent = v[1] || ''; }
   else if (key === 'fact') q.textContent = v;
@@ -1262,11 +1304,9 @@ function renderStrip() {
   else if (key === 'snow') {   // top og dal med små ikoner · vejret i dag · nedtælling
     var dleft = Math.round((new Date(SNOW_TRIP.depart + 'T12:00:00') - new Date()) / 86400000);
     lab = 'SNE I CANAZEI' + (dleft > 0 ? ' · ' + dleft + ' DAGE TIL AFGANG' : '');
-    var si = function (name) { return '<span class="si">' + svg(name, 26, 'currentColor', 2) + '</span>'; };
-    var camBox = document.createElement('div'); camBox.innerHTML = camImg(); q.parentNode.parentNode.insertBefore(camBox.firstChild, q.parentNode);
-    q.innerHTML = si('mountainSnow') + 'Top ' + v.top.cm + ' cm' + '<span class="sp"></span>' + si('house') + 'Dal ' + v.dal.cm + ' cm' +
-      '<span class="sp"></span>' + '<span class="si">' + wxSvg(wInfo(v.dal.code)[0], 30, 1.6) + '</span>' + v.dal.min + '° til ' + v.dal.max + '° · ' + wInfo(v.dal.code)[1].toLowerCase();
-    sub.textContent = (dleft > 0 ? dleft + ' dage til afgang' : 'God tur!') + (v.top.newSnow > 0 ? ' · i morgen ' + v.top.newSnow + ' cm nysne på toppen' : '');
+    var row = snowRow(v);
+    seg.classList.add('snow'); seg.insertBefore(row, q.parentNode); fitSnow(row);
+    q.textContent = 'Canazei'; sub.textContent = '';
   }
   $('l0').textContent = lab;
   $('i0').innerHTML = svg(STRIP_KINDS[key].icon, 33, 'currentColor', 2);
@@ -1295,7 +1335,8 @@ function rotateStrip() {   // næste indslag: fader ud, skifter midt i billedern
 }
 /* Ét fælles ur: billeder og bånd skifter på samme tid hvert 2. minut */
 var rotTimer = null;
-function rotateAll() { if (photosStarted) showSet(); rotateStrip(); }
+var eveSnow = false;   // om aftenen: hver anden gang nyheder, hver anden gang sne (kun 1/1–12/2)
+function rotateAll() { if (photosStarted) showSet(); rotateStrip(); if (bandMode === 'evening' && snowActive()) { eveSnow = !eveSnow; renderMorning(); } }
 function startRotation() { clearInterval(rotTimer); rotTimer = setInterval(rotateAll, PHOTO_SECONDS * 1000); }
 function loadExtras() {   // én gang i døgnet (serveren gemmer dagens indslag)
   if (EXTRAS && EXTRAS.date === dayKey(new Date())) return;
@@ -1502,6 +1543,9 @@ function renderMorning() {
       wb.appendChild(wl); box.appendChild(wb);
       return;
     }
+  }
+  if (bandMode === 'evening' && eveSnow && snowActive() && SNOW && SNOW.top) {   // aftenskema: skifter mellem nyheder og sne i Canazei
+    var sb = el('div', 'mb-news mb-snow'), sr = snowRow(SNOW); sb.appendChild(sr); box.appendChild(sb); fitSnow(sr); return;
   }
   var n = NEWS[bandMode], items = n && n.date === dayKey(new Date()) ? (n.items || []) : [];
   var nb = el('div', 'mb-news'), list = nb;
