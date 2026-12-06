@@ -229,7 +229,7 @@
   .pl { position: absolute; top: 0; right: 0; bottom: 0; left: 0; opacity: 0; transition: opacity 5s ease-in-out; }
   .pl.show { opacity: 1; }
   .pl.zoom .fg { animation: kb 10s ease-out forwards; }
-  .pl.cam .fg { object-fit: cover; object-position: 50% 60%; transform: scale(1.15); transform-origin: 50% 60%; }   /* Canazei-webcams: fylder hele højden, siderne skæres fra, let zoomet ind på midten */   /* langsom zoom ind, når billedet kommer frem */
+  .pl.cam .fg { object-fit: cover; object-position: 50% 75%; transform: scale(1.1); transform-origin: 50% 80%; }   /* Canazei-webcams: fylder hele højden, siderne skæres fra, let zoomet ind på midten */   /* langsom zoom ind, når billedet kommer frem */
   @keyframes kb { from { transform: scale(1); } to { transform: scale(1.06); } }
   .cbg { position: absolute; top: -30px; right: -30px; bottom: -30px; left: -30px; width: calc(100% + 60px); height: calc(100% + 60px); object-fit: cover; filter: blur(24px) brightness(0.7); }
   .fg { position: absolute; top: 0; right: 0; bottom: 0; left: 0; width: 100%; height: 100%; object-fit: contain; }
@@ -1205,20 +1205,34 @@ ICONS.house = '<path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V21h14V9.5"/><path d
 // Lille webcambillede ved siden af snehøjden: Passo Pordoi (Panomax). Først i går kl. 12 fra arkivet – ellers det seneste billede.
 var CAM = { base: 'https://panodata.panomax.com/cams/1343/', latest: 'forcella_pordoi.jpg' };
 // Webcams i Canazei (Panomax, opdateres ca. hvert 10. minut). Vises på de 3 billedpladser, mens sne-indslaget står i båndet.
-var CAMS = [
-  { file: 'canazei_pecol',             label: 'Pecol over Canazei' },   // venstre: ned over dalen og byen
-  { file: 'canazei_skiarea_belvedere', label: 'Belvedere-pisterne' },   // midten: pister og lifter
-  { file: 'forcella_pordoi',           label: 'Sass Pordoi 2.950 m' }   // højre: toppen
+var CAMS = [   // venstre: pisterne · midten: byen · højre: toppen
+  { src: CAM.base + 'belvedere_snowpark.jpg', elev: 'ca. 2.200 m' },   // funslope/familypark ved Belvedere – mange skiløbere
+  { src: 'https://cdn.skylinewebcams.com/live1157.jpg', elev: '1.465 m',   // Canazei by, Piazza Marconi (SkylineWebcams)
+    alt: CAM.base + 'canazei_pecol.jpg', altElev: '1.930 m' },           //   virker den ikke: Pecol lige over byen
+  { src: CAM.base + 'forcella_pordoi.jpg', elev: '2.950 m' }            // toppen af Sass Pordoi
 ];
 var CAMPICS = [null, null, null];
 function loadCam() {
   if (!snowActive()) return;
   var slot = Math.floor(Date.now() / 600000), t = new Date(slot * 600000);   // billederne skifter hvert 10. minut
-  var kl = hhmm(t).replace(':', '.');
+  var when = (dayKey(t) === dayKey(new Date()) ? 'i dag' : 'i går') + ' kl. ' + hhmm(t).replace(':', '.');
   CAMS.forEach(function (c, i) {
-    var src = CAM.base + c.file + '.jpg?t=' + slot, img = new Image();
-    img.onload = function () { CAMPICS[i] = { src: src, label: c.label + ' – kl. ' + kl }; };
-    img.src = src;
+    var tryImg = function (src, elev, next) {
+      var u = src + '?t=' + slot, img = new Image();
+      img.onload = function () { if (img.naturalWidth > 200) CAMPICS[i] = { src: u, label: elev + ' – ' + when }; else if (next) next(); };
+      img.onerror = function () { if (next) next(); };
+      img.src = u;
+    };
+    if (!c.alt) { tryImg(c.src, c.elev, null); return; }
+    tryImg(c.src, c.elev, function () {   // byen: 1) direkte · 2) via Apps Script · 3) Pecol lige over byen
+      call('getTownCam', [KEY, TOKEN]).then(function (p) {
+        if (!p || !p.data) throw 0;
+        var u = 'data:' + p.mime + ';base64,' + p.data, img = new Image();
+        img.onload = function () { if (img.naturalWidth > 200) CAMPICS[i] = { src: u, label: c.elev + ' – ' + when }; else tryImg(c.alt, c.altElev); };
+        img.onerror = function () { tryImg(c.alt, c.altElev); };
+        img.src = u;
+      }).catch(function () { tryImg(c.alt, c.altElev); });
+    });
   });
 }
 function snowRow(v) {   // sne-linjen: nedtælling · webcam · top · dal (bruges i båndet og i aftenskemaet)
