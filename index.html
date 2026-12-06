@@ -194,9 +194,6 @@
   .snowrow .sn-r { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; text-align: left; }
   .snowrow .sn-name { font-size: 17px; font-weight: 400; letter-spacing: 0.6em; text-transform: uppercase; color: var(--accent); padding-left: 4px; }
   .snowrow .sn-l { display: flex; align-items: center; gap: 30px; }
-  .snowrow .cam { position: relative; flex: none; display: block; }
-  .snowrow .cam img { display: block; width: 214px; height: 80px; object-fit: cover; object-position: 50% 45%; border-radius: 10px; }
-  .snowrow .cam-tx { position: absolute; left: 6px; bottom: 5px; padding: 2px 8px; border-radius: 6px; background: rgba(0,0,0,0.55); color: #fff; font-size: 14px; font-weight: 700; }
   .snowrow .sn-it { display: flex; align-items: center; gap: 12px; }
   .snowrow .sn-v { display: flex; flex-direction: column; align-items: flex-start; line-height: 1.05; }
   .snowrow .sn-v > span { font-size: 36px; font-weight: 600; white-space: nowrap; }
@@ -1206,13 +1203,15 @@ ICONS.mountainSnow = '<path d="m8 3 4 8 5-5 5 15H2L8 3z"/><path d="M4.14 15.08c2
 ICONS.house = '<path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V21h14V9.5"/><path d="M10 21v-6h4v6"/>';
 // Lille webcambillede ved siden af snehøjden: Passo Pordoi (Panomax). Først i går kl. 12 fra arkivet – ellers det seneste billede.
 var CAM = { base: 'https://panodata.panomax.com/cams/1343/', latest: 'forcella_pordoi.jpg' };
-function camImg() {
-  var today = new Date().getHours() >= 13;   // efter kl. 13: dagens billede kl. 12 – ellers gårsdagens
-  var y = today ? new Date() : new Date(Date.now() - 86400000), p = dayKey(y).replace(/-/g, '/');
-  var arch = CAM.base + p + '/12-00-00_default.jpg';
-  return '<span class="cam"><img src="' + arch + '" onerror="if(!this.dataset.f){this.dataset.f=1;this.src=\'' + CAM.base + CAM.latest +
-    '\';this.nextSibling.textContent=\'Lige nu\';}else{this.parentNode.style.display=\'none\';}">' +
-    '<span class="cam-tx">' + (today ? 'I dag' : 'I går') + ' kl. 12</span></span>';
+var CAMPIC = null;   // webcambilledet til den midterste billedplads: { src, label }
+function loadCam() {   // efter kl. 13: dagens billede kl. 12 – ellers gårsdagens. Findes det ikke, bruges det seneste billede.
+  if (!snowActive()) return;
+  var today = new Date().getHours() >= 13;
+  var y = today ? new Date() : new Date(Date.now() - 86400000), arch = CAM.base + dayKey(y).replace(/-/g, '/') + '/12-00-00_default.jpg';
+  var tryImg = function (src, label, next) { var i = new Image(); i.onload = function () { CAMPIC = { src: src, label: label }; }; i.onerror = next; i.src = src; };
+  tryImg(arch, 'Canazei – ' + (today ? 'i dag' : 'i går') + ' kl. 12', function () {
+    tryImg(CAM.base + CAM.latest + '?t=' + Math.floor(Date.now() / 600000), 'Canazei – lige nu', function () {});
+  });
 }
 function snowRow(v) {   // sne-linjen: nedtælling · webcam · top · dal (bruges i båndet og i aftenskemaet)
   var dleft = Math.round((new Date(SNOW_TRIP.depart + 'T12:00:00') - new Date()) / 86400000);
@@ -1220,7 +1219,7 @@ function snowRow(v) {   // sne-linjen: nedtælling · webcam · top · dal (brug
   var row = document.createElement('div'); row.className = 'snowrow';   // én linje: CANAZEI · webcam · top · dal · nedtælling
   var it = function (icon, s, elev) { return '<span class="sn-it">' + si(icon) + '<span class="sn-v"><span><b>' + s.cm + ' cm</b>' + s.t12 + '°</span><small>' + elev + '</small></span></span>'; };
   row.innerHTML = '<span class="sn-cd">' + (dleft > 0 ? '<b>' + dleft + ' dage</b><span>til Canazei</span>' : '<b>God tur</b><span>i Canazei</span>') + '</span>' +
-    camImg() + '<div class="sn-r"><div class="sn-l">' +
+    '<div class="sn-r"><div class="sn-l">' +
     it('mountainSnow', v.top, '2.950 m · Sass Pordoi') + it('house', v.dal, '1.465 m · Canazei by') +
     '</div></div>';
   return row;
@@ -1252,6 +1251,7 @@ function loadSnow() {
   Promise.all([one(SNOW_TRIP.dal), one(SNOW_TRIP.top)]).then(function (a) { SNOW = { dal: a[0], top: a[1] }; }).catch(function () {});
 }
 loadSnow(); setInterval(loadSnow, 3 * 60 * 60 * 1000);   // hver 3. time
+loadCam(); setInterval(loadCam, 20 * 60 * 1000);   // webcam hvert 20. minut
 var EXTRAS = {};   // dagens vits, citat, vidste du, på denne dag og fødselsdag – hentes fra Idag.gs
 var STRIP_SEGS = [['joke'], ['quote'], ['fact'], ['event'], ['birth'], ['snow']];   // rækkefølgen i båndet (sne kun op til skiferien)
 function gcd(a, b) { return b ? gcd(b, a % b) : a; }
@@ -1336,7 +1336,19 @@ function rotateStrip() {   // næste indslag: fader ud, skifter midt i billedern
 /* Ét fælles ur: billeder og bånd skifter på samme tid hvert 2. minut */
 var rotTimer = null;
 var eveSnow = false;   // om aftenen: hver anden gang nyheder, hver anden gang sne (kun 1/1–12/2)
-function rotateAll() { if (photosStarted) showSet(); rotateStrip(); if (bandMode === 'evening' && snowActive()) { eveSnow = !eveSnow; renderMorning(); } }
+function nextIsSnow() {   // vises sne-indslaget i det næste skift? (så kommer webcammet på den midterste billedplads)
+  if (!snowActive() || !SNOW || !SNOW.top) return false;
+  if (bandMode === 'evening') return eveSnow;
+  if (bandMode) return false;
+  var kinds = STRIP_SEGS.map(function (ks) { var k2 = ks.filter(hasItem); return k2.length ? k2[dayNo() % k2.length] : null; }).filter(Boolean);
+  return kinds.length > 0 && kinds[(stripIdx + 1) % kinds.length] === 'snow';
+}
+function rotateAll() {
+  if (bandMode === 'evening' && snowActive()) eveSnow = !eveSnow;
+  if (photosStarted) showSet(nextIsSnow());
+  rotateStrip();
+  if (bandMode === 'evening' && snowActive()) renderMorning();
+}
 function startRotation() { clearInterval(rotTimer); rotTimer = setInterval(rotateAll, PHOTO_SECONDS * 1000); }
 function loadExtras() {   // én gang i døgnet (serveren gemmer dagens indslag)
   if (EXTRAS && EXTRAS.date === dayKey(new Date())) return;
@@ -1348,11 +1360,11 @@ function loadExtras() {   // én gang i døgnet (serveren gemmer dagens indslag)
 var PHOTOS = [], pIndex = 0, SHOWING = [null, null, null], photosStarted = false;
 var MONTHS = ['januar', 'februar', 'marts', 'april', 'maj', 'juni', 'juli', 'august', 'september', 'oktober', 'november', 'december'];
 function shuffle(a) { for (var i = a.length - 1; i > 0; i--) { var j = Math.floor(Math.random() * (i + 1)); var t = a[i]; a[i] = a[j]; a[j] = t; } return a; }
-function photoDate(name, taken) {   // '20240714-001.jpg' → 'Sommer 2024' (filnavnet først, ellers kameraets dato 'YYYY-MM')
+function photoDate(name, taken) {   // '20240714-001.jpg' → 'Juli 2024' (filnavnet først, ellers kameraets dato 'YYYY-MM')
   var m = /^(\d{4})(\d{2})\d{2}-/.exec(name || '') || /^(\d{4})-(\d{2})$/.exec(taken || '');
   if (!m || +m[1] < 1900 || +m[1] > 2100) return '';
-  var mo = +m[2], season = mo >= 3 && mo <= 5 ? 'Forår' : mo >= 6 && mo <= 8 ? 'Sommer' : mo >= 9 && mo <= 11 ? 'Efterår' : 'Vinter';
-  return season + ' ' + m[1];
+  var mn = MONTHS[+m[2] - 1]; if (!mn) return '';
+  return mn.charAt(0).toUpperCase() + mn.slice(1) + ' ' + m[1];   // fx 'Marts 2026'
 }
 function loadImage(id) {
   return call('getPhoto', [KEY, TOKEN, id]).then(function (p) {
@@ -1382,10 +1394,11 @@ function prefetchSet() {   // hent de næste 3 i forvejen, så de kan skifte på
   loadingSet = Promise.all(nextIds().map(loadImage)).then(function (ps) { nextSet = ps; loadingSet = null; });
   return loadingSet;
 }
-function showSet() {
+function showSet(cam) {
   if (document.body.classList.contains('night') && SHOWING.some(Boolean)) return;   // om natten står billederne stille (men vises, hvis skærmen starter om natten)
   if (!nextSet) { prefetchSet(); return; }
   var ps = nextSet; nextSet = null;
+  if (cam && CAMPIC) ps[1] = { id: 'cam', src: CAMPIC.src, cam: CAMPIC.label };   // sne-indslag: webcam fra Canazei i midten
   ps.forEach(function (p, f) {
     if (!p) return;
     var box = $('F' + f), layers = box.querySelectorAll('.pl'), cur = box.querySelector('.pl.show');
@@ -1393,7 +1406,7 @@ function showSet() {
     next.querySelector('.cbg').src = p.src; next.querySelector('.fg').src = p.src;
     next.classList.remove('zoom'); void next.offsetWidth;   // start zoomen forfra
     next.classList.add('show', 'zoom'); if (cur) cur.classList.remove('show');   // fade ind / fade ud (det gamle billede beholder sin zoom)
-    box.querySelector('.pdate').textContent = [photoDate(p.name, p.taken), p.place || ''].filter(Boolean).join(' · ');   // fx 'Sommer 2024 · Aarhus' – det, der ikke vides, udelades
+    box.querySelector('.pdate').textContent = p.cam || [photoDate(p.name, p.taken), p.place || ''].filter(Boolean).join(' – ');   // fx 'Marts 2026 – Ry' – det, der ikke vides, udelades
     SHOWING[f] = p.id;
   });
   setTimeout(prefetchSet, 2500);
