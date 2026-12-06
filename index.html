@@ -177,9 +177,19 @@
   .mb-news { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px; font-size: 25px; font-weight: 600; line-height: 1.15; }
   .mb-row { display: flex; align-items: center; gap: 12px; max-width: 100%; min-width: 0; }
   .mb-tx { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
-  .src { flex: none; font-size: 15px; font-weight: 800; letter-spacing: 0.08em; line-height: 1; color: #fff; border-radius: 5px; padding: 5px 9px; }
-  .src-dr { background: #A3232B; }
-  .src-tv2 { background: #2F5FA8; }
+  .src { flex: none; font-size: 15px; font-weight: 800; letter-spacing: 0.08em; line-height: 1; border-radius: 5px; padding: 5px 9px; }   /* diskrete kildemærker */
+  .src-dr { background: rgba(196, 70, 76, 0.22); color: #E8B4B7; }
+  .src-tv2 { background: rgba(80, 130, 205, 0.22); color: #B9CDEB; }
+  .mb-waste { flex-direction: row; gap: 18px; }
+  .mb-waste .mb-list { align-items: flex-start; gap: 2px; }
+  .mb-lab { font-size: 15px; font-weight: 700; letter-spacing: 0.18em; color: var(--accent); }
+  .mb-big { font-size: 30px; font-weight: 600; white-space: nowrap; }
+  .mb-small { font-size: 20px; font-weight: 500; color: var(--muted); }
+  .seg.one .si { display: inline-flex; vertical-align: -4px; margin-right: 8px; color: var(--accent); }
+  .seg.one .sp { display: inline-block; width: 26px; }
+  .seg.one .cam { flex: none; display: flex; flex-direction: column; align-items: center; }
+  .seg.one .cam img { width: 170px; height: 62px; object-fit: cover; object-position: 50% 40%; border-radius: 8px; opacity: 0.92; }
+  .seg.one .cam-tx { font-size: 12px; line-height: 1; font-weight: 600; letter-spacing: 0.08em; color: var(--muted); margin-top: 3px; }
   .seg.morning.am .mb-news { position: absolute; top: 0; bottom: 0; right: 0; flex-direction: row; align-items: center; justify-content: flex-start; }   /* morgen: starter midt over kalenderens 3. dag */
 
   /* ===== Bunden: 3 familiebilleder fra Google Fotos ===== */
@@ -285,6 +295,18 @@
   /* ===== Sort skærm om natten ===== */
   /* Hele skærmen sort, så TV'et ser slukket ud */
   #night { position: fixed; top: 0; right: 0; bottom: 0; left: 0; z-index: 2147483647; background: #000; display: none; cursor: none; }
+  /* Godnat-tilstand */
+  body.night #night { display: flex; flex-direction: column; align-items: center; justify-content: center; background: #07090A; color: #6E685F; font-family: 'Inter', system-ui, sans-serif; }
+  #night .gn-clock { font-size: 220px; font-weight: 300; color: #8A8378; line-height: 1; font-variant-numeric: tabular-nums; }
+  #night .gn-date { font-size: 34px; color: #5E5A54; margin-top: 18px; }
+  #night .gn-line { width: 400px; height: 1px; background: #2E2B27; margin: 36px 0 26px; }
+  #night .gn-row { font-size: 30px; font-weight: 500; margin: 6px 0; display: flex; align-items: center; gap: 12px; }
+  #night .gn-row svg { opacity: 0.7; }
+  #night .gn-head { font-size: 22px; font-weight: 700; letter-spacing: 0.16em; text-transform: uppercase; color: #5E5A54; margin-bottom: 10px; }
+  #night .gn-evs { display: flex; flex-direction: column; gap: 6px; margin-bottom: 22px; }
+  #night .gn-ev { font-size: 30px; font-weight: 500; color: #7A746B; display: flex; gap: 22px; }
+  #night .gn-t { width: 170px; white-space: nowrap; text-align: right; color: #5E5A54; font-variant-numeric: tabular-nums; }
+  #night .gn-wrap { display: flex; flex-direction: column; align-items: center; transition: transform 2s; }
   /* Skærmen går ikke længere helt i sort om natten – den bliver dæmpet til 80 % (se DIM_NIGHT nederst) */
 </style>
 </head>
@@ -339,8 +361,12 @@ var LAT = 55.49, LON = 9.47;          // Kolding
 var PHOTO_SECONDS = 120;             // alle tre billeder skifter samtidig hvert 2. minut (fade 5 sek., zoom 10 sek.)
 // Båndet skifter indslag (vits, citat, vidste du, på denne dag, fødselsdag) på samme tid som billederne: hvert PHOTO_SECONDS.
 // Sort skærm om natten. days = de aftener, det gælder fra (0 = søndag … 6 = lørdag). '24:00' = fra midnat.
-var NIGHT = [];   // ingen nattilstand: skærmen kører 100 % hele døgnet
-// (tidligere: søn–tors 22–06 og fre–lør 00–08 – kan sættes ind igen, fx { days: [0, 1, 2, 3, 4], from: '22:00', to: '06:00' })
+// Godnat-tilstand: dæmpet skærm med kun ur, dato, morgendagens første aftale og vejret kl. 7.
+//   søndag–torsdag aften kl. 21.30 til kl. 6 · fredag og lørdag aften kl. 23 til kl. 8
+var NIGHT = [
+  { days: [0, 1, 2, 3, 4], from: '21:30', to: '06:00' },
+  { days: [5, 6],          from: '23:00', to: '08:00' }
+];
 var THEME = 'mørk';                   // 'mørk' (anbefalet), 'lys' eller 'auto' (lyst fra solopgang til solnedgang)
 // Sæsontemaer (farver, lille hilsen og diskret animation). Sæt false for at slå et tema fra.
 var SEASONS = { fodselsdag: true, halloween: true, jul: true, nytaar: true, paaske: true, fastelavn: true,
@@ -857,6 +883,35 @@ function isNight() {
   });
 }
 
+/* ===== Godnat-skærm ===== */
+var gnLast = '';
+function renderGoodnight() {
+  var box = $('night'); if (!box) return;
+  var now = new Date(), t = hhmm(now);
+  var sig = t + '|' + (EVENTS || []).length + '|' + Object.keys(YR).length + '|' + !!HOURLY;   // tegn igen, når data kommer
+  if (gnLast === sig) return; gnLast = sig;
+  var morning = parseInt(t.slice(0, 2), 10) < 12 ? now : addDays(now, 1);   // "i morgen tidlig"
+  var mk = dayKey(morning), wd = new Intl.DateTimeFormat('da-DK', { timeZone: TZ, weekday: 'long' }).format(morning);
+  var dl = new Intl.DateTimeFormat('da-DK', { timeZone: TZ, weekday: 'long', day: 'numeric', month: 'long' }).format(now);
+  // morgendagens første aftale
+  var evs = (EVENTS || []).filter(function (e) { return dayKey(new Date(e.start)) === mk; })
+    .sort(function (a, b) { return (a.allDay ? 0 : 1) - (b.allDay ? 0 : 1) || a.start - b.start; });
+  var esc = function (s) { return String(s).replace(/</g, '&lt;'); };   // alle morgendagens aftaler (højst 6)
+  var evHtml = evs.length ? evs.slice(0, 6).map(function (e) {
+    return '<div class="gn-ev"><span class="gn-t">' + (e.allDay ? 'Hele dagen' : hhmm(new Date(e.start)).replace(':', '.')) + '</span>' + esc(e.title) + '</div>';
+  }).join('') + (evs.length > 6 ? '<div class="gn-ev"><span class="gn-t"></span>+ ' + (evs.length - 6) + ' mere</div>' : '') : '<div class="gn-ev">Ingen aftaler</div>';
+  // vejret kl. 7
+  var y = YR[mk + ' 07'], wx = null;
+  if (y) wx = { t: Math.round(y.t), i: y.i };
+  else if (HOURLY && HOURLY.time) { var i = HOURLY.time.indexOf(mk + 'T07:00'); if (i >= 0) wx = { t: Math.round(HOURLY.temperature_2m[i]), i: wInfo(HOURLY.weather_code[i])[0] }; }
+  var cap = function (s) { return s.charAt(0).toUpperCase() + s.slice(1); };
+  var dx = (now.getMinutes() % 7) * 6 - 18, dy = (now.getMinutes() % 5) * 6 - 12;   // flyt en anelse hvert minut (skåner skærmen)
+  box.innerHTML = '<div class="gn-wrap" style="transform:translate(' + dx + 'px,' + dy + 'px)">' +
+    '<div class="gn-clock">' + t + '</div><div class="gn-date">' + cap(dl) + '</div><div class="gn-line"></div>' +
+    '<div class="gn-head">' + cap(wd) + '</div><div class="gn-evs">' + evHtml + '</div>' +
+    (wx ? '<div class="gn-row">Kl. 7: ' + wxSvg(wx.i, 34, 1.6) + wx.t + '°</div>' : '') + '</div>';
+}
+
 /* ===== Ur ===== */
 function tick() {
   var night = isNight();
@@ -865,7 +920,7 @@ function tick() {
     if (!night) { SEASON = null; nextStrip(); renderCalendar(); }   // vågn op: frisk sæson, bånd og kalender
     else FX.start(null);
   }
-  if (night) { setClock(hhmm(new Date())); return; }   // om natten: kun uret kører, resten står stille
+  if (night) { setClock(hhmm(new Date())); renderGoodnight(); return; }   // om natten: godnat-skærm – resten står stille
   pixelShift();
   applyTheme();
   if (new Date().getSeconds() === 0 || !SEASON) applySeason();
@@ -1121,10 +1176,42 @@ var STRIP_KINDS = {
   quote:   { label: 'DAGENS CITAT', icon: 'quote' },
   fact:    { label: 'VIDSTE DU?',   icon: 'bulb' },
   event:   { label: 'PÅ DENNE DAG',  icon: 'history' },
-  birth:   { label: 'FØDSELSDAG',    icon: 'cake' }
+  birth:   { label: 'FØDSELSDAG',    icon: 'cake' },
+  snow:    { label: 'SNE I CANAZEI', icon: 'snowflake' }
 };
+/* Sne i Canazei: kører med i båndet fra 1. januar til afgang fredag i uge 6. Snedybden er et skøn fra vejrmodellen (Open-Meteo). */
+var SNOW_TRIP = { from: '2027-01-01', depart: '2027-02-12',
+  dal: { lat: 46.476, lon: 11.771, elev: 1465 },    // Canazei by
+  top: { lat: 46.497, lon: 11.812, elev: 2950 } };  // Sass Pordoi
+var SNOW = null;
+ICONS.snowflake = '<path d="M12 2v20M4.9 7l14.2 10M4.9 17 19.1 7M9 4l3 2 3-2M9 20l3-2 3 2"/>';
+ICONS.mountainSnow = '<path d="m8 3 4 8 5-5 5 15H2L8 3z"/><path d="M4.14 15.08c2.62-1.57 5.24-1.43 7.86.42 2.74 1.94 5.49 2 8.23.19"/>';
+ICONS.house = '<path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V21h14V9.5"/><path d="M10 21v-6h4v6"/>';
+// Lille webcambillede ved siden af snehøjden: Passo Pordoi (Panomax). Først i går kl. 12 fra arkivet – ellers det seneste billede.
+var CAM = { base: 'https://panodata.panomax.com/cams/1343/', latest: 'forcella_pordoi.jpg' };
+function camImg() {
+  var y = new Date(Date.now() - 86400000), p = dayKey(y).replace(/-/g, '/');
+  var arch = CAM.base + p + '/12-00-00_default.jpg';
+  return '<span class="cam"><img src="' + arch + '" onerror="if(!this.dataset.f){this.dataset.f=1;this.src=\'' + CAM.base + CAM.latest +
+    '\';this.nextSibling.textContent=\'Pordoi nu\';}else{this.parentNode.style.display=\'none\';}">' +
+    '<span class="cam-tx">Pordoi i går kl. 12</span></span>';
+}
+function snowActive() { var d = dayKey(new Date()); return d >= SNOW_TRIP.from && d <= SNOW_TRIP.depart; }
+function loadSnow() {
+  if (!snowActive()) return;
+  function one(p) {
+    return fetch('https://api.open-meteo.com/v1/forecast?latitude=' + p.lat + '&longitude=' + p.lon + '&elevation=' + p.elev +
+      '&current=temperature_2m,snow_depth,weather_code&daily=weather_code,temperature_2m_max,temperature_2m_min,snowfall_sum&timezone=Europe%2FRome&forecast_days=2')
+      .then(function (r) { return r.json(); }).then(function (j) {
+        return { cm: Math.round((j.current.snow_depth || 0) * 100), code: j.daily.weather_code[0],
+          min: Math.round(j.daily.temperature_2m_min[0]), max: Math.round(j.daily.temperature_2m_max[0]), newSnow: Math.round(j.daily.snowfall_sum[1] || 0) };
+      });
+  }
+  Promise.all([one(SNOW_TRIP.dal), one(SNOW_TRIP.top)]).then(function (a) { SNOW = { dal: a[0], top: a[1] }; }).catch(function () {});
+}
+loadSnow(); setInterval(loadSnow, 3 * 60 * 60 * 1000);   // hver 3. time
 var EXTRAS = {};   // dagens vits, citat, vidste du, på denne dag og fødselsdag – hentes fra Idag.gs
-var STRIP_SEGS = [['joke'], ['quote'], ['fact'], ['event'], ['birth']];   // rækkefølgen i båndet
+var STRIP_SEGS = [['joke'], ['quote'], ['fact'], ['event'], ['birth'], ['snow']];   // rækkefølgen i båndet (sne kun op til skiferien)
 function gcd(a, b) { return b ? gcd(b, a % b) : a; }
 function pick(n, len) {   // fast, blandet rækkefølge gennem hele listen – ingen gentagelser før alle er vist
   if (!len) return 0;
@@ -1144,6 +1231,7 @@ function fillStrip(q, kind, v) {
   }
 }
 function stripItem(k) {   // dagens indslag: fra Idag.gs – ellers fra Indhold.gs, hvis den ikke er hentet endnu
+  if (k === 'snow') return snowActive() && SNOW && SNOW.top ? SNOW : null;
   if (EXTRAS && EXTRAS[k]) return EXTRAS[k];
   var l = k === 'quote' ? (QUOTES_DK.length ? QUOTES_DK : QUOTES_WORLD) : STRIP_LISTS[k];
   return l && l.length ? l[pick(dayNo() * 2, l.length)] : null;
@@ -1158,6 +1246,7 @@ function renderStrip() {
   var n = stripIdx % kinds.length, key = kinds[n], v = stripItem(key);
   var seg = document.querySelector('.seg.one'), q = $('t0'), sub = $('s0'), lab = STRIP_KINDS[key].label;
   sub.className = 'sub'; sub.textContent = '';
+  var oldCam = seg.querySelector('.cam'); if (oldCam) oldCam.remove();   // webcam vises kun ved sne-indslaget
   if (key === 'joke') { q.textContent = v[0]; sub.textContent = v[1] || ''; sub.className = 'sub joke'; }
   else if (key === 'quote') { q.textContent = '»' + v[0] + '«'; sub.textContent = v[1] || ''; }
   else if (key === 'fact') q.textContent = v;
@@ -1169,6 +1258,15 @@ function renderStrip() {
   } else if (key === 'birth') {
     lab = v.off ? 'FØDSELSDAG' : 'FØDSELSDAG I DAG';
     q.textContent = v.text; sub.textContent = v.desc || '';
+  }
+  else if (key === 'snow') {   // top og dal med små ikoner · vejret i dag · nedtælling
+    var dleft = Math.round((new Date(SNOW_TRIP.depart + 'T12:00:00') - new Date()) / 86400000);
+    lab = 'SNE I CANAZEI' + (dleft > 0 ? ' · ' + dleft + ' DAGE TIL AFGANG' : '');
+    var si = function (name) { return '<span class="si">' + svg(name, 26, 'currentColor', 2) + '</span>'; };
+    var camBox = document.createElement('div'); camBox.innerHTML = camImg(); q.parentNode.parentNode.insertBefore(camBox.firstChild, q.parentNode);
+    q.innerHTML = si('mountainSnow') + 'Top ' + v.top.cm + ' cm' + '<span class="sp"></span>' + si('house') + 'Dal ' + v.dal.cm + ' cm' +
+      '<span class="sp"></span>' + '<span class="si">' + wxSvg(wInfo(v.dal.code)[0], 30, 1.6) + '</span>' + v.dal.min + '° til ' + v.dal.max + '° · ' + wInfo(v.dal.code)[1].toLowerCase();
+    sub.textContent = (dleft > 0 ? dleft + ' dage til afgang' : 'God tur!') + (v.top.newSnow > 0 ? ' · i morgen ' + v.top.newSnow + ' cm nysne på toppen' : '');
   }
   $('l0').textContent = lab;
   $('i0').innerHTML = svg(STRIP_KINDS[key].icon, 33, 'currentColor', 2);
@@ -1333,6 +1431,8 @@ function checkSchedule() {
 
 /* ===== Skematid: nyheder (og om morgenen køretider) i båndet i stedet for vits, citat osv. ===== */
 var bandMode = '', DRIVE = null, NEWS = {}, bandTimer = null;
+var WASTE = null;   // tømmedage fra kalenderen (Code.gs → getWaste)
+ICONS.bin = '<path d="M3 6h18"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><path d="M5 6l1 15a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2l1-15"/>';
 ICONS.car = '<path d="M19 17h2c.6 0 1-.4 1-1v-3c0-.9-.7-1.7-1.5-1.9C18.7 10.6 16 10 16 10s-1.3-1.4-2.2-2.3c-.5-.4-1.1-.7-1.8-.7H5c-.6 0-1.1.4-1.4.9l-1.4 2.9A3.7 3.7 0 0 0 2 12v4c0 .6.4 1 1 1h2"/><circle cx="7" cy="17" r="2"/><path d="M9 17h6"/><circle cx="17" cy="17" r="2"/>';
 ICONS.news = '<path d="M4 22h16a2 2 0 0 0 2-2V4a2 2 0 0 0-2-2H8a2 2 0 0 0-2 2v16a2 2 0 0 1-2 2Zm0 0a2 2 0 0 1-2-2v-9c0-1.1.9-2 2-2h2"/><path d="M18 14h-8"/><path d="M15 18h-5"/><path d="M10 6h8v4h-8V6Z"/>';
 function mbIcon(name) { var c = el('div', 'mb-ic'); c.innerHTML = svg(name, 28, 'currentColor', 2); return c; }   // lille ikon i guldcirkel
@@ -1340,11 +1440,16 @@ var DRIVE_NAMES = ['Energinet', 'Aarhus'];   // vises, indtil de første tider e
 function fmtDrive(min) {   // altid i minutter: 18 min · 65 min
   return min == null ? '–' : min + ' min';
 }
-function trafficOf(r) {   // forsinkelse i forhold til normal køretid → farve og tekst
-  if (r.min == null || !r.traffic || r.normal == null) return { cls: '', txt: '' };
-  var d = r.min - r.normal;
-  if (d < 3) return { cls: 'ok', txt: 'normal trafik' };
-  return { cls: d < 10 ? 'slow' : 'bad', txt: '+' + d + ' min kø' };
+// Farven på prikken følger køretiden: grøn → gul → rød
+//   Energinet: over 20 min = gul · over 25 min = rød
+//   Aarhus:    70 min eller mere = gul · 80 min eller mere = rød
+var DRIVE_LIMITS = { 'Energinet': { gul: 21, rod: 26 }, 'Aarhus': { gul: 70, rod: 80 } };
+function trafficOf(r) {   // farve ud fra køretiden · tekst ud fra forsinkelsen i forhold til normal trafik
+  if (r.min == null) return { cls: '', txt: '' };
+  var lim = DRIVE_LIMITS[r.name], cls = 'ok';
+  if (lim) cls = r.min >= lim.rod ? 'bad' : (r.min >= lim.gul ? 'slow' : 'ok');
+  var d = (r.traffic && r.normal != null) ? r.min - r.normal : 0;
+  return { cls: cls, txt: d >= 3 ? '+' + d + ' min kø' : 'normal trafik' };
 }
 function setBandMode(mode) {   // '' (som normalt) · 'morning' · 'evening'
   bandMode = mode;
@@ -1359,6 +1464,7 @@ function loadBand() {   // nyhederne hentes kl. 6 og kl. 16.45 og gemmes af serv
   if (!TOKEN || !bandMode) return;
   var mode = bandMode;
   if (mode === 'morning') call('getDriveTimes', [KEY, TOKEN]).then(function (d) { DRIVE = d; renderMorning(); }, handleErr);
+  if (mode === 'evening') call('getWaste', [KEY, TOKEN]).then(function (w) { WASTE = { date: dayKey(new Date()), list: w || [] }; renderMorning(); }, function () {});
   var n = NEWS[mode];
   if (!(n && n.date === dayKey(new Date()) && n.items && n.items.length >= 2))   // spørg igen, indtil der er 2 nyheder
     call('getNews', [KEY, TOKEN, mode]).then(function (x) { NEWS[mode] = x; renderMorning(); }, function () {});
@@ -1378,6 +1484,24 @@ function renderMorning() {
       drv.appendChild(el('span', 'st ' + t.cls, t.txt));
     });
     box.appendChild(drv);
+  }
+  if (bandMode === 'evening' && WASTE && WASTE.date === dayKey(new Date())) {   // aftenen før tømning: kun skraldespanden
+    var tk = dayKey(addDays(new Date(), 1));
+    var tm = WASTE.list.filter(function (w) { return w.date === tk; });
+    if (tm.length) {
+      var names = tm.map(function (w) { return w.title; });
+      var nxt = WASTE.list.filter(function (w) { return w.date > tk && names.indexOf(w.title) >= 0; })[0];
+      var wb = el('div', 'mb-news mb-waste'); wb.appendChild(mbIcon('bin'));
+      var wl = el('div', 'mb-list');
+      wl.appendChild(el('div', 'mb-lab', 'SKRALDESPANDEN UD I AFTEN'));
+      wl.appendChild(el('div', 'mb-big', names.join(' og ') + ' hentes i morgen'));
+      if (nxt) {
+        var nd = new Date(nxt.date + 'T12:00:00');
+        wl.appendChild(el('div', 'mb-small', 'Næste gang: ' + new Intl.DateTimeFormat('da-DK', { weekday: 'long', day: 'numeric', month: 'long' }).format(nd)));
+      }
+      wb.appendChild(wl); box.appendChild(wb);
+      return;
+    }
   }
   var n = NEWS[bandMode], items = n && n.date === dayKey(new Date()) ? (n.items || []) : [];
   var nb = el('div', 'mb-news'), list = nb;
