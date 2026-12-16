@@ -1206,32 +1206,40 @@ ICONS.house = '<path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V21h14V9.5"/><path d
 var CAM = { base: 'https://panodata.panomax.com/cams/1343/', latest: 'forcella_pordoi.jpg' };
 // Webcams i Canazei (Panomax, opdateres ca. hvert 10. minut). Vises på de 3 billedpladser, mens sne-indslaget står i båndet.
 var CAMS = [   // venstre: pisterne · midten: byen · højre: toppen
-  { src: CAM.base + 'belvedere_snowpark.jpg', elev: 'ca. 2.200 m' },   // funslope/familypark ved Belvedere – mange skiløbere
-  { src: 'https://cdn.skylinewebcams.com/live1157.jpg', elev: '1.465 m',   // Canazei by, Piazza Marconi (SkylineWebcams)
-    alt: CAM.base + 'canazei_pecol.jpg', altElev: '1.930 m' },           //   virker den ikke: Pecol lige over byen
-  { src: CAM.base + 'forcella_pordoi.jpg', elev: '2.950 m' }            // toppen af Sass Pordoi
+  { file: 'belvedere_snowpark', elev: 'ca. 2.200 m' },   // funslope/familypark ved Belvedere – mange skiløbere
+  { town: true, elev: '1.465 m',                         // Canazei by, Piazza Marconi (SkylineWebcams)
+    file: 'canazei_pecol', altElev: '1.930 m' },         //   virker den ikke: Pecol lige over byen
+  { file: 'forcella_pordoi', elev: '2.950 m' }           // toppen af Sass Pordoi
 ];
 var CAMPICS = [null, null, null];
+function camWhen(iso) {   // billedets egentlige tidspunkt: 'i dag kl. 15.40' · 'i går kl. 16.20' · '13/12 kl. 16.20'
+  var d = iso ? new Date(iso) : null;
+  if (!d || isNaN(d)) return 'seneste billede';
+  var k = dayKey(d), kl = ' kl. ' + hhmm(d).replace(':', '.');
+  if (k === dayKey(new Date())) return 'i dag' + kl;
+  if (k === dayKey(addDays(new Date(), -1))) return 'i går' + kl;
+  return d.getDate() + '/' + (d.getMonth() + 1) + kl;
+}
 function loadCam() {
   if (!snowActive()) return;
-  var slot = Math.floor(Date.now() / 600000), t = new Date(slot * 600000);   // billederne skifter hvert 10. minut
-  var when = (dayKey(t) === dayKey(new Date()) ? 'i dag' : 'i går') + ' kl. ' + hhmm(t).replace(':', '.');
-  CAMS.forEach(function (c, i) {
-    var tryImg = function (src, elev, next) {
-      var u = src + '?t=' + slot, img = new Image();
-      img.onload = function () { if (img.naturalWidth > 200) CAMPICS[i] = { src: u, label: elev + ' – ' + when }; else if (next) next(); };
+  var slot = Math.floor(Date.now() / 600000);
+  call('getCamTimes', [KEY, TOKEN]).catch(function () { return {}; }).then(function (times) {
+    times = times || {};
+    var tryImg = function (i, src, label, next) {
+      var img = new Image();
+      img.onload = function () { if (img.naturalWidth > 200) CAMPICS[i] = { src: src, label: label }; else if (next) next(); };
       img.onerror = function () { if (next) next(); };
-      img.src = u;
+      img.src = src;
     };
-    if (!c.alt) { tryImg(c.src, c.elev, null); return; }
-    tryImg(c.src, c.elev, function () {   // byen: 1) direkte · 2) via Apps Script · 3) Pecol lige over byen
-      call('getTownCam', [KEY, TOKEN]).then(function (p) {
+    CAMS.forEach(function (c, i) {
+      var pano = function () { tryImg(i, CAM.base + c.file + '.jpg?t=' + slot, (c.altElev || c.elev) + ' – ' + camWhen(times[c.file])); };
+      if (!c.town) { pano(); return; }
+      call('getTownCam', [KEY, TOKEN]).then(function (p) {   // byen: 1) via Apps Script (med tidspunkt) · 2) direkte · 3) Pecol
         if (!p || !p.data) throw 0;
-        var u = 'data:' + p.mime + ';base64,' + p.data, img = new Image();
-        img.onload = function () { if (img.naturalWidth > 200) CAMPICS[i] = { src: u, label: c.elev + ' – ' + when }; else tryImg(c.alt, c.altElev); };
-        img.onerror = function () { tryImg(c.alt, c.altElev); };
-        img.src = u;
-      }).catch(function () { tryImg(c.alt, c.altElev); });
+        tryImg(i, 'data:' + p.mime + ';base64,' + p.data, c.elev + ' – ' + camWhen(p.time), pano);
+      }).catch(function () {
+        tryImg(i, 'https://cdn.skylinewebcams.com/live1157.jpg?t=' + slot, c.elev + ' – seneste billede', pano);
+      });
     });
   });
 }
