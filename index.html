@@ -895,6 +895,9 @@ function applyTheme() {
 /* ===== Sort skærm om natten ===== */
 function isNight() {
   var now = new Date(), t = hhmm(now);
+  var md = dayKey(now).slice(5);
+  if ((md === '12-31' && t >= '12:00') || (md === '01-01' && t < '00:30')) return false;
+  if (md === '12-24' && t >= '01:00' && t < '23:30') return false;   // juleaften: ingen godnat kl. 01–23.30, så julemanden kan ses   // nytårsaften: ingen godnat før kl. 00.30 (fyrværkeri ved midnat)
   var wd = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].indexOf(new Intl.DateTimeFormat('en-GB', { timeZone: TZ, weekday: 'short' }).format(now));
   return NIGHT.some(function (n) {
     return (t >= n.from && n.days.indexOf(wd) >= 0) || (t < n.to && n.days.indexOf((wd + 6) % 7) >= 0);
@@ -1760,5 +1763,231 @@ if (TOKEN) startData(); else showPin();
 })();
 </script>
 
+<script>
+/* ===== Juleaften: julemanden flyver over skærmen med kane og rensdyr ===== */
+var SLEIGH = {
+  day: '12-24',            // kun juleaften (MM-DD)
+  from: '01:00', to: '23:30',
+  everyMin: 20,            // en tur hvert 20. minut (3 gange i timen)
+  durMs: 16000             // hvor lang tid en tur tager
+};
+(function () {
+  var css = document.createElement('style');
+  css.textContent =
+    '#sleighLayer{position:fixed;inset:0;pointer-events:none;z-index:2147483000;overflow:hidden}' +
+    '#sleighLayer .team{position:absolute;left:0;top:0;width:1066px;height:325px;will-change:transform;filter:drop-shadow(0 6px 14px rgba(0,0,0,.45))}' +
+    '#sleighLayer .spk{position:absolute;border-radius:50%;background:radial-gradient(circle,#fff8dc 0,#ffd770 40%,rgba(255,200,80,0) 70%)}' +
+    '#sleighLayer .ho{position:absolute;font-size:40px;font-weight:800;line-height:1;color:#fff;background:#b3262e;padding:10px 18px;border-radius:20px;box-shadow:0 4px 14px rgba(0,0,0,.4);white-space:nowrap}' +
+    '#sleighLayer .ho:after{content:"";position:absolute;bottom:-12px;left:30px;border:8px solid transparent;border-top-color:#b3262e}';
+  document.head.appendChild(css);
+})();
+function sleighSvg() {
+  var deer = function (x, i) {
+    return '<g class="deer" data-i="' + i + '" transform="translate(' + x + ',150)"><g class="dbob">' +
+      // bagben (bag) og forben
+      '<g class="lb" transform="translate(24,6)"><path d="M0 0 L6 30 L2 31" stroke="#6b4426" stroke-width="7" stroke-linecap="round" fill="none"/><path d="M0 0 L-3 30" stroke="#7a4e2d" stroke-width="7" stroke-linecap="round" fill="none"/><circle cx="-3" cy="32" r="4" fill="#3b2616"/><circle cx="4" cy="32" r="4" fill="#3b2616"/></g>' +
+      '<g class="lf" transform="translate(-22,6)"><path d="M0 0 L-4 30" stroke="#6b4426" stroke-width="7" stroke-linecap="round" fill="none"/><path d="M0 0 L5 30" stroke="#7a4e2d" stroke-width="7" stroke-linecap="round" fill="none"/><circle cx="-4" cy="32" r="4" fill="#3b2616"/><circle cx="5" cy="32" r="4" fill="#3b2616"/></g>' +
+      '<ellipse cx="0" cy="0" rx="36" ry="17" fill="#8d5a32"/>' +
+      '<ellipse cx="2" cy="7" rx="27" ry="8" fill="#c79a68"/>' +
+      '<ellipse cx="36" cy="-7" rx="7" ry="5" fill="#f3ead8"/>' +                       // hale
+      '<path d="M-22 -8 L-40 -34 L-28 -38 L-12 -12 Z" fill="#8d5a32"/>' +                 // hals
+      '<path d="M-27 -14 L-23 -8 L-14 -10 L-17 -16 Z" fill="#b3262e"/>' +                  // halsbånd
+      '<circle cx="-20" cy="-6" r="4.5" fill="#e7bb4c" stroke="#a9802a" stroke-width="1"/>' + // bjælde
+      '<ellipse cx="-44" cy="-38" rx="14" ry="9" transform="rotate(-18 -44 -38)" fill="#9a6538"/>' +
+      '<ellipse cx="-57" cy="-33" rx="7" ry="5.5" fill="#5a3a22"/>' +                     // mule
+      '<circle cx="-45" cy="-41" r="2.2" fill="#1a120b"/>' +
+      '<ellipse cx="-34" cy="-46" rx="6" ry="3" transform="rotate(-40 -34 -46)" fill="#7a4e2d"/>' +
+      '<path d="M-40 -46 C-42 -60 -36 -70 -30 -76 M-38 -58 L-48 -66 M-36 -66 L-28 -70 M-34 -47 C-28 -58 -20 -62 -14 -70 M-24 -60 L-18 -56" stroke="#ecd9b0" stroke-width="3.2" stroke-linecap="round" fill="none"/>' +
+      '</g></g>';
+  };
+  var s = '<svg class="team" viewBox="0 0 820 250" xmlns="http://www.w3.org/2000/svg">';
+  // seletøj
+  s += '<path class="rein" d="M50 146 Q 150 128 260 146 Q 370 128 480 150 Q 540 158 590 150" stroke="#e0b450" stroke-width="2.5" fill="none" stroke-dasharray="1 0"/>';
+  [60, 175, 290, 405].forEach(function (x, i) { s += deer(x, i); });
+  // kanen
+  s += '<g class="sled" transform="translate(560,120)"><g class="sbob">' +
+    // sæk med gaver
+    '<path d="M112 6 C140 -20 168 -6 172 26 C176 52 150 60 120 54 C96 50 92 26 112 6 Z" fill="#7b5634"/>' +
+    '<path d="M118 4 C128 -6 140 -8 150 -2" stroke="#5a3d22" stroke-width="3" fill="none"/>' +
+    '<rect x="118" y="-26" width="26" height="24" rx="3" fill="#2f8a57"/><rect x="129" y="-26" width="5" height="24" fill="#f2d16b"/>' +
+    '<rect x="144" y="-14" width="22" height="20" rx="3" fill="#3a6fc2"/><rect x="144" y="-6" width="22" height="4" fill="#f4f0e6"/>' +
+    '<rect x="102" y="-8" width="20" height="18" rx="3" fill="#d9a63a"/><rect x="110" y="-8" width="4" height="18" fill="#b3262e"/>' +
+    // julemanden
+    '<g class="santa">' +
+      '<path d="M44 10 C44 -22 92 -22 92 10 L96 40 L40 40 Z" fill="#c8242f"/>' +                 // krop
+      '<rect x="42" y="22" width="52" height="8" fill="#1f1a17"/><rect x="62" y="21" width="11" height="10" rx="2" fill="none" stroke="#e7bb4c" stroke-width="2.5"/>' +
+      '<g class="arm"><path d="M52 0 C40 -6 30 -22 26 -34" stroke="#c8242f" stroke-width="12" stroke-linecap="round" fill="none"/><circle cx="25" cy="-37" r="7.5" fill="#2a2420"/></g>' +
+      '<circle cx="68" cy="-26" r="17" fill="#f2c9a2"/>' +                                     // ansigt
+      '<path d="M50 -24 C48 0 60 12 68 12 C78 12 90 0 86 -24 C80 -14 56 -14 50 -24 Z" fill="#fbfaf6"/>' + // skæg
+      '<path d="M58 -20 C62 -16 74 -16 78 -20" stroke="#fbfaf6" stroke-width="6" stroke-linecap="round" fill="none"/>' +
+      '<circle cx="62" cy="-29" r="2" fill="#2a1d14"/><circle cx="74" cy="-29" r="2" fill="#2a1d14"/>' +
+      '<circle cx="68" cy="-23" r="3.6" fill="#e59a86"/>' +
+      '<path d="M50 -36 C54 -64 80 -68 98 -50 L104 -36 Z" fill="#c8242f"/>' +                  // hue
+      '<rect x="48" y="-40" width="42" height="9" rx="4.5" fill="#fbfaf6"/>' +
+      '<circle class="pom" cx="106" cy="-36" r="7" fill="#fbfaf6"/>' +
+    '</g>' +
+    // kanekasse
+    '<path d="M18 30 C14 56 24 74 54 76 L150 76 C168 76 176 64 178 46 L180 20 C160 30 140 34 118 34 L40 34 C30 34 22 32 18 30 Z" fill="#a51f29"/>' +
+    '<path d="M18 30 C30 36 60 38 118 34 C140 34 160 30 180 20" stroke="#e7bb4c" stroke-width="4" fill="none"/>' +
+    '<path d="M34 50 C60 44 90 60 120 50 C140 44 154 50 162 56" stroke="#e7bb4c" stroke-width="2.5" fill="none" opacity=".8"/>' +
+    // meder
+    '<path d="M30 76 L30 92 M150 76 L150 92" stroke="#c9a24a" stroke-width="4"/>' +
+    '<path d="M-6 78 C-16 82 -14 96 2 96 L176 96 C190 96 196 90 198 84" stroke="#e7bb4c" stroke-width="5" stroke-linecap="round" fill="none"/>' +
+  '</g></g>';
+  return s + '</svg>';
+}
+var sleighRun = null, sleighLastRun = '';
+function sleighClock() { return window.__sleighClock ? window.__sleighClock() : performance.now(); }
+function sleighStart(dir) {   // dir: 1 = fra højre mod venstre, -1 = fra venstre mod højre
+  var layer = document.getElementById('sleighLayer');
+  if (!layer) { layer = document.createElement('div'); layer.id = 'sleighLayer'; document.body.appendChild(layer); }
+  layer.innerHTML = sleighSvg() + '<div class="ho">Ho ho ho! Glædelig jul!</div>';
+  sleighRun = { t0: sleighClock(), dir: dir || 1, team: layer.querySelector('.team'), ho: layer.querySelector('.ho'), layer: layer, sp: [], lastSp: 0,
+    W: window.innerWidth, H: window.innerHeight, y0: 40 + Math.random() * 140 };
+  requestAnimationFrame(sleighTick);
+}
+function sleighTick() {
+  var r = sleighRun; if (!r) return;
+  var now = sleighClock(), t = (now - r.t0) / SLEIGH.durMs;
+  if (t >= 1) { r.layer.innerHTML = ''; sleighRun = null; return; }
+  var W = r.W, S = 1.3, w = 820 * S, span = W + w + 200;
+  var x = r.dir > 0 ? W + 100 - t * span : -w - 100 + t * span;
+  var y = r.y0 + Math.sin(t * Math.PI) * 120 - 60 + Math.sin(now / 520) * 10;   // bue + let bølge
+  var tilt = Math.cos(t * Math.PI) * 4 * r.dir;
+  r.team.style.transform = 'translate(' + x + 'px,' + y + 'px) rotate(' + (-tilt) + 'deg)' + (r.dir < 0 ? ' scaleX(-1)' : '');
+  // ben, hoveder og julemandens vinken
+  r.team.querySelectorAll('.deer').forEach(function (d, i) {
+    var ph = now / 190 + i * 0.9, a = Math.sin(ph);
+    d.querySelector('.lf').setAttribute('transform', 'translate(-22,6) rotate(' + (25 + a * 28) + ')');
+    d.querySelector('.lb').setAttribute('transform', 'translate(24,6) rotate(' + (-25 - a * 28) + ')');
+    d.querySelector('.dbob').setAttribute('transform', 'translate(0,' + (Math.cos(ph) * 5) + ')');
+  });
+  r.team.querySelector('.sbob').setAttribute('transform', 'translate(0,' + (Math.sin(now / 300) * 3) + ')');
+  r.team.querySelector('.arm').setAttribute('transform', 'rotate(' + (Math.sin(now / 160) * 14) + ' 52 0)');
+  r.team.querySelector('.pom').setAttribute('cy', -36 + Math.sin(now / 200) * 3);
+  // "Ho ho ho!" midt på turen
+  var hoOn = t > 0.38 && t < 0.62;
+  r.ho.style.opacity = hoOn ? Math.min(1, (t - 0.38) * 20, (0.62 - t) * 20) : 0;
+  r.ho.style.transform = 'translate(' + (x + (r.dir > 0 ? 560 : 120) * S) + 'px,' + (y - 10) + 'px)';
+  // glimmerspor efter kanen
+  if (now - r.lastSp > 40) {
+    r.lastSp = now;
+    var sx = x + (r.dir > 0 ? 770 : 50) * S, sy = y + 205 * S;
+    for (var k = 0; k < 2; k++) {
+      var e = document.createElement('div'); e.className = 'spk';
+      var sz = 6 + Math.random() * 12; e.style.width = e.style.height = sz + 'px';
+      r.layer.appendChild(e);
+      r.sp.push({ e: e, x: sx + (Math.random() - .5) * 40, y: sy + (Math.random() - .5) * 30, t: now, vy: 20 + Math.random() * 40, sz: sz });
+    }
+  }
+  r.sp = r.sp.filter(function (p) {
+    var age = (now - p.t) / 1600;
+    if (age >= 1) { p.e.remove(); return false; }
+    p.e.style.opacity = (1 - age) * (0.6 + 0.4 * Math.sin(now / 60 + p.x));
+    p.e.style.transform = 'translate(' + p.x + 'px,' + (p.y + age * p.vy) + 'px) scale(' + (1 - age * 0.6) + ')';
+    return true;
+  });
+  if (!window.__sleighClock) requestAnimationFrame(sleighTick);
+}
+function sleighCheck() {   // kaldes hvert minut: start en tur på hele kvarter juleaften
+  var d = new Date(), md = dayKey(d).slice(5), t = hhmm(d);
+  if (md !== SLEIGH.day || t < SLEIGH.from || t > SLEIGH.to || sleighRun || document.body.classList.contains('night')) return;
+  var slot = t.slice(0, 2) + ':' + ('0' + Math.floor(+t.slice(3) / SLEIGH.everyMin) * SLEIGH.everyMin).slice(-2);
+  if (+t.slice(3) % SLEIGH.everyMin !== 0 || sleighLastRun === slot) return;
+  sleighLastRun = slot;
+  sleighStart(Math.floor(+t.slice(3) / SLEIGH.everyMin) % 2 ? -1 : 1);
+}
+setInterval(sleighCheck, 20000);
+
+/* ===== Nytårsaften: fyrværkeri hen over skærmen ===== */
+var FIREWORKS = { day: '12-31', from: '07:00', to: '23:59', everyMin: 20, offsetMin: 10, durMs: 15000 };
+var fwRun = null, fwLastRun = '';
+function fwStart() {
+  var layer = document.getElementById('fwLayer');
+  if (!layer) {
+    layer = document.createElement('canvas'); layer.id = 'fwLayer';
+    layer.style.cssText = 'position:fixed;inset:0;width:100vw;height:100vh;pointer-events:none;z-index:2147483001';
+    document.body.appendChild(layer);
+  }
+  layer.width = window.innerWidth; layer.height = window.innerHeight;
+  var W = layer.width, H = layer.height, n = 22, rockets = [];
+  var cols = [['#ffd66b', '#fff3c4'], ['#ff5a6e', '#ffc2c9'], ['#6bd3ff', '#d6f4ff'], ['#9dff8a', '#e2ffd9'], ['#c58cff', '#efdcff'], ['#ff9f43', '#ffe0bd']];
+  for (var i = 0; i < n; i++) {
+    rockets.push({ launch: 200 + i * 520 + Math.random() * 600, x: W * (0.12 + Math.random() * 0.76),
+      peak: H * (0.1 + Math.random() * 0.4), col: cols[i % cols.length], kind: i % 3, parts: null, seed: Math.random() * 1000 });
+  }
+  fwRun = { t0: sleighClock(), c: layer.getContext('2d'), W: W, H: H, rockets: rockets, last: sleighClock() };
+  requestAnimationFrame(fwTick);
+}
+function fwTick() {
+  var r = fwRun; if (!r) return;
+  var now = sleighClock(), el = now - r.t0, c = r.c, dt = Math.min(0.05, (now - r.last) / 1000); r.last = now;
+  if (el > FIREWORKS.durMs) { c.clearRect(0, 0, r.W, r.H); fwRun = null; return; }
+  c.clearRect(0, 0, r.W, r.H);
+  var dim = Math.min(1, el / 800, (FIREWORKS.durMs - el) / 800) * 0.6;   // skærmen dæmpes, så det ligner nattehimmel
+  c.fillStyle = 'rgba(6,8,20,' + dim + ')'; c.fillRect(0, 0, r.W, r.H);
+  c.globalCompositeOperation = 'lighter';
+  r.rockets.forEach(function (k) {
+    var a = el - k.launch; if (a < 0) return;
+    var riseMs = 1100;
+    if (a < riseMs) {   // raketten stiger op med en gnistrende hale
+      var p = a / riseMs, ease = 1 - Math.pow(1 - p, 2), y = r.H + 20 - (r.H + 20 - k.peak) * ease;
+      for (var j = 0; j < 8; j++) {
+        var yy = y + j * 9, al = (1 - j / 8) * 0.8;
+        c.fillStyle = 'rgba(255,225,160,' + al + ')';
+        c.beginPath(); c.arc(k.x + Math.sin(a / 40 + j) * 1.5, yy, 2.6 - j * 0.25, 0, 6.3); c.fill();
+      }
+      return;
+    }
+    if (!k.parts) {   // eksplosion
+      k.parts = []; var m = 150, sp = 380 + Math.random() * 160;
+      for (var q = 0; q < m; q++) {
+        var ang = q / m * Math.PI * 2 + Math.random() * 0.05, v = sp * (k.kind === 1 ? 1 : 0.55 + Math.random() * 0.5);
+        k.parts.push({ x: k.x, y: k.peak, vx: Math.cos(ang) * v, vy: Math.sin(ang) * v, c: Math.random() < 0.3 ? k.col[1] : k.col[0] });
+      }
+      k.bt = now;
+    }
+    var b = (now - k.bt) / 1000; if (b > 2.6) return;
+    var fade = Math.max(0, 1 - b / 2.6);
+    if (b < 0.15) {   // lysglimt
+      var g = c.createRadialGradient(k.x, k.peak, 0, k.x, k.peak, 140);
+      g.addColorStop(0, 'rgba(255,255,230,' + (0.5 * (1 - b / 0.15)) + ')'); g.addColorStop(1, 'rgba(255,255,230,0)');
+      c.fillStyle = g; c.fillRect(k.x - 140, k.peak - 140, 280, 280);
+    }
+    k.parts.forEach(function (pt) {
+      pt.vx *= (1 - 1.6 * dt); pt.vy = pt.vy * (1 - 1.6 * dt) + 90 * dt;
+      var ox = pt.x, oy = pt.y; pt.x += pt.vx * dt; pt.y += pt.vy * dt;
+      var tw = k.kind === 2 ? (0.5 + 0.5 * Math.sin(now / 45 + pt.vx)) : 1;
+      c.strokeStyle = pt.c; c.globalAlpha = fade * tw; c.lineWidth = 3.4;
+      c.beginPath(); c.moveTo(ox - pt.vx * 0.06, oy - pt.vy * 0.06); c.lineTo(pt.x, pt.y); c.stroke();
+      c.fillStyle = '#fffbe8'; c.beginPath(); c.arc(pt.x, pt.y, 1.8, 0, 6.3); c.fill();
+    });
+    c.globalAlpha = 1;
+    if (b > 0.3 && b < 1.6 && Math.floor(b * 10) % 3 === 0) {   // "Godt nytår!" ved et par af bragene
+    }
+  });
+  c.globalCompositeOperation = 'source-over';
+  // tekst midt i showet
+  var tt = el / FIREWORKS.durMs;
+  if (tt > 0.35 && tt < 0.75) {
+    var al = Math.min(1, (tt - 0.35) * 12, (0.75 - tt) * 12);
+    c.globalAlpha = al; c.font = '800 120px ' + getComputedStyle(document.body).fontFamily; c.textAlign = 'center';
+    c.shadowColor = 'rgba(255,200,80,.9)'; c.shadowBlur = 30; c.fillStyle = '#fff6dc';
+    c.fillText('Godt nytår!', r.W / 2, r.H * 0.42);
+    c.shadowBlur = 0; c.globalAlpha = 1;
+  }
+  if (!window.__sleighClock) requestAnimationFrame(fwTick);
+}
+function fwCheck() {   // nytårsaften: et show hvert 20. minut (forskudt 10 min.) – og ved midnat
+  var d = new Date(), md = dayKey(d).slice(5), t = hhmm(d), mi = +t.slice(3);
+  if (fwRun) return;
+  var midnight = md === '01-01' && t === '00:00';
+  if (!midnight && (md !== FIREWORKS.day || t < FIREWORKS.from || t > FIREWORKS.to)) return;
+  if (!midnight && (mi % FIREWORKS.everyMin !== FIREWORKS.offsetMin % FIREWORKS.everyMin)) return;
+  if (fwLastRun === t) return;
+  fwLastRun = t; fwStart();
+}
+setInterval(fwCheck, 20000);
+</script>
 </body>
 </html>
