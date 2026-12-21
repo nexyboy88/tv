@@ -1209,27 +1209,43 @@ ICONS.house = '<path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V21h14V9.5"/><path d
 // Lille webcambillede ved siden af snehøjden: Passo Pordoi (Panomax). Først i går kl. 12 fra arkivet – ellers det seneste billede.
 var CAM = { base: 'https://panodata.panomax.com/cams/1343/', latest: 'forcella_pordoi.jpg' };
 // Webcams i Canazei (Panomax, opdateres ca. hvert 10. minut). Vises på de 3 billedpladser, mens sne-indslaget står i båndet.
-// Webcams: hver plads prøver kilderne i rækkefølge. Panomax bruges kun, hvis billedet er under 24 timer gammelt
-// (deres faste udsnit gik i stå 14/12). SkylineWebcams hentes via Apps Script og ellers direkte.
+// Webcams: hver plads prøver kilderne i rækkefølge.
+// Panomax-kameraet tager et billede hvert 10. minut. Det seneste tidspunkt findes ved at se, hvilket arkivbillede der findes
+// (cams/1343/ÅÅÅÅ/MM/DD/TT-MM-00_thumb.jpg). Er det seneste over 3 timer gammelt, bruges næste kilde.
 var CAMS = [   // venstre: pisterne · midten: byen · højre: toppen
-  [{ sky: 3565, elev: 'ca. 2.200 m' }, { pano: 'belvedere_snowpark', elev: 'ca. 2.200 m' }],   // Toè Belvedere – pister og skiløbere
+  [{ pano: 'belvedere_snowpark', elev: 'ca. 2.200 m' }, { sky: 3565, elev: 'ca. 2.200 m' }],   // familypark/funslope Belvedere · ellers Toè Belvedere
   [{ sky: 1157, elev: '1.465 m' }, { pano: 'canazei_pecol', elev: '1.930 m' }],                 // Canazei by, Piazza Marconi · ellers Pecol
   [{ pano: 'forcella_pordoi', elev: '2.950 m' }, { sky: 663, elev: '2.239 m' }]                 // Sass Pordoi · ellers Passo Pordoi
 ];
 var CAMPICS = [null, null, null];
-function camWhen(iso) {   // billedets egentlige tidspunkt: 'i dag kl. 15.40' · 'i går kl. 16.20' · '13/12 kl. 16.20'
-  var d = iso ? new Date(iso) : null;
+function camWhen(d) {   // billedets egentlige tidspunkt: 'i dag kl. 15.40' · 'i går kl. 16.20' · '13/12 kl. 16.20'
+  if (typeof d === 'string') d = d ? new Date(d) : null;
   if (!d || isNaN(d)) return 'seneste billede';
   var k = dayKey(d), kl = ' kl. ' + hhmm(d).replace(':', '.');
   if (k === dayKey(new Date())) return 'i dag' + kl;
   if (k === dayKey(addDays(new Date(), -1))) return 'i går' + kl;
   return d.getDate() + '/' + (d.getMonth() + 1) + kl;
 }
+var panoLast = null;   // { at: Date, slot } – seneste Panomax-optagelse
+function panoTime(cb) {   // find seneste 10-minutters optagelse (prøver op til 3 timer tilbage)
+  var s0 = Math.floor(Date.now() / 600000);
+  if (panoLast && panoLast.slot === s0) { cb(panoLast.at); return; }
+  var tryN = function (n) {
+    if (n > 18) { panoLast = { slot: s0, at: null }; cb(null); return; }
+    var t = new Date((s0 - n) * 600000);
+    var p = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Rome', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false }).format(t);   // 'ÅÅÅÅ-MM-DD TT:MM' i kameraets tid
+    var u = CAM.base + p.slice(0, 10).replace(/-/g, '/') + '/' + p.slice(11, 13) + '-' + p.slice(14, 16) + '-00_thumb.jpg';
+    var img = new Image();
+    img.onload = function () { panoLast = { slot: s0, at: t }; cb(t); };
+    img.onerror = function () { tryN(n + 1); };
+    img.src = u;
+  };
+  tryN(0);
+}
 function loadCam() {
   if (!snowActive()) return;
   var slot = Math.floor(Date.now() / 600000);
-  call('getCamTimes', [KEY, TOKEN]).catch(function () { return {}; }).then(function (times) {
-    times = times || {};
+  panoTime(function (pt) {
     CAMS.forEach(function (list, i) {
       var tryImg = function (src, label, next) {
         var img = new Image();
@@ -1241,9 +1257,8 @@ function loadCam() {
         var c = list[n]; if (!c) return;   // ingen kilde virker: behold det forrige billede
         var next = function () { step(n + 1); };
         if (c.pano) {
-          var t = times[c.pano] ? new Date(times[c.pano]) : null;
-          if (!t || Date.now() - t > 24 * 3600000) { next(); return; }   // gammelt eller ukendt tidspunkt: spring over
-          tryImg(CAM.base + c.pano + '.jpg?t=' + slot, c.elev + ' – ' + camWhen(times[c.pano]), next);
+          if (!pt) { next(); return; }   // ingen optagelse de seneste 3 timer: brug næste kilde
+          tryImg(CAM.base + c.pano + '.jpg?t=' + slot, c.elev + ' – ' + camWhen(pt), next);
           return;
         }
         call('getSkyCam', [KEY, TOKEN, c.sky]).then(function (p) {
