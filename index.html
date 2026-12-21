@@ -1209,11 +1209,12 @@ ICONS.house = '<path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V21h14V9.5"/><path d
 // Lille webcambillede ved siden af snehøjden: Passo Pordoi (Panomax). Først i går kl. 12 fra arkivet – ellers det seneste billede.
 var CAM = { base: 'https://panodata.panomax.com/cams/1343/', latest: 'forcella_pordoi.jpg' };
 // Webcams i Canazei (Panomax, opdateres ca. hvert 10. minut). Vises på de 3 billedpladser, mens sne-indslaget står i båndet.
+// Webcams: hver plads prøver kilderne i rækkefølge. Panomax bruges kun, hvis billedet er under 24 timer gammelt
+// (deres faste udsnit gik i stå 14/12). SkylineWebcams hentes via Apps Script og ellers direkte.
 var CAMS = [   // venstre: pisterne · midten: byen · højre: toppen
-  { file: 'belvedere_snowpark', elev: 'ca. 2.200 m' },   // funslope/familypark ved Belvedere – mange skiløbere
-  { town: true, elev: '1.465 m',                         // Canazei by, Piazza Marconi (SkylineWebcams)
-    file: 'canazei_pecol', altElev: '1.930 m' },         //   virker den ikke: Pecol lige over byen
-  { file: 'forcella_pordoi', elev: '2.950 m' }           // toppen af Sass Pordoi
+  [{ sky: 3565, elev: 'ca. 2.200 m' }, { pano: 'belvedere_snowpark', elev: 'ca. 2.200 m' }],   // Toè Belvedere – pister og skiløbere
+  [{ sky: 1157, elev: '1.465 m' }, { pano: 'canazei_pecol', elev: '1.930 m' }],                 // Canazei by, Piazza Marconi · ellers Pecol
+  [{ pano: 'forcella_pordoi', elev: '2.950 m' }, { sky: 663, elev: '2.239 m' }]                 // Sass Pordoi · ellers Passo Pordoi
 ];
 var CAMPICS = [null, null, null];
 function camWhen(iso) {   // billedets egentlige tidspunkt: 'i dag kl. 15.40' · 'i går kl. 16.20' · '13/12 kl. 16.20'
@@ -1229,21 +1230,30 @@ function loadCam() {
   var slot = Math.floor(Date.now() / 600000);
   call('getCamTimes', [KEY, TOKEN]).catch(function () { return {}; }).then(function (times) {
     times = times || {};
-    var tryImg = function (i, src, label, next) {
-      var img = new Image();
-      img.onload = function () { if (img.naturalWidth > 200) CAMPICS[i] = { src: src, label: label }; else if (next) next(); };
-      img.onerror = function () { if (next) next(); };
-      img.src = src;
-    };
-    CAMS.forEach(function (c, i) {
-      var pano = function () { tryImg(i, CAM.base + c.file + '.jpg?t=' + slot, (c.altElev || c.elev) + ' – ' + camWhen(times[c.file])); };
-      if (!c.town) { pano(); return; }
-      call('getTownCam', [KEY, TOKEN]).then(function (p) {   // byen: 1) via Apps Script (med tidspunkt) · 2) direkte · 3) Pecol
-        if (!p || !p.data) throw 0;
-        tryImg(i, 'data:' + p.mime + ';base64,' + p.data, c.elev + ' – ' + camWhen(p.time), pano);
-      }).catch(function () {
-        tryImg(i, 'https://cdn.skylinewebcams.com/live1157.jpg?t=' + slot, c.elev + ' – seneste billede', pano);
-      });
+    CAMS.forEach(function (list, i) {
+      var tryImg = function (src, label, next) {
+        var img = new Image();
+        img.onload = function () { if (img.naturalWidth > 200) CAMPICS[i] = { src: src, label: label }; else next(); };
+        img.onerror = next;
+        img.src = src;
+      };
+      var step = function (n) {
+        var c = list[n]; if (!c) return;   // ingen kilde virker: behold det forrige billede
+        var next = function () { step(n + 1); };
+        if (c.pano) {
+          var t = times[c.pano] ? new Date(times[c.pano]) : null;
+          if (!t || Date.now() - t > 24 * 3600000) { next(); return; }   // gammelt eller ukendt tidspunkt: spring over
+          tryImg(CAM.base + c.pano + '.jpg?t=' + slot, c.elev + ' – ' + camWhen(times[c.pano]), next);
+          return;
+        }
+        call('getSkyCam', [KEY, TOKEN, c.sky]).then(function (p) {
+          if (!p || !p.data) throw 0;
+          tryImg('data:' + p.mime + ';base64,' + p.data, c.elev + ' – ' + camWhen(p.time), next);
+        }).catch(function () {
+          tryImg('https://cdn.skylinewebcams.com/live' + c.sky + '.jpg?t=' + slot, c.elev + ' – seneste billede', next);
+        });
+      };
+      step(0);
     });
   });
 }
