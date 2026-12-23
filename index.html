@@ -210,6 +210,16 @@
   .seg.morning.am .mb-news { position: absolute; top: 0; bottom: 0; right: 0; flex-direction: row; align-items: center; justify-content: flex-start; }   /* morgen: starter midt over kalenderens 3. dag */
 
   /* ===== Bunden: 3 familiebilleder fra Google Fotos ===== */
+  /* Canazei-væggen: 3 store webcams uden rammer i bunden, mens sne-indslaget står i båndet */
+  #canazei { position: absolute; left: 0; right: 0; top: 606px; bottom: 0; z-index: 30; display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: 1fr 1fr; gap: 4px; background: #0c0b0a; opacity: 0; pointer-events: none; transition: opacity 1.2s; }
+  #canazei.on { opacity: 1; }
+  #canazei .cz { position: relative; overflow: hidden; background: #0c0b0a; }
+  #canazei iframe { position: absolute; top: 50%; left: 50%; border: 0; transform: translate(-50%, -50%); }
+  #canazei .czi { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; transition: opacity 1.5s; animation: czzoom 20s ease-in-out infinite alternate; }
+  #canazei .czi.on { opacity: 1; }
+  @keyframes czzoom { from { transform: scale(1.04); } to { transform: scale(1.22) translate(-2%, 1%); } }
+  #canazei .czl { position: absolute; left: 12px; bottom: 12px; z-index: 2; padding: 5px 12px; border-radius: 9px; background: rgba(0,0,0,.62); color: #fff; font-size: 19px; font-weight: 600; }
+  #canazei .czl b { color: var(--accent); font-weight: 800; }
   #bottom { position: absolute; left: 16px; right: 16px; top: 606px; bottom: 14px; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
   .cellb { min-width: 0; min-height: 0; display: flex; }
   .cellb .frame { flex: 1; }
@@ -232,6 +242,12 @@
   .pl { position: absolute; top: 0; right: 0; bottom: 0; left: 0; opacity: 0; transition: opacity 5s ease-in-out; }
   .pl.show { opacity: 1; }
   .pl.zoom .fg { animation: kb 10s ease-out forwards; }
+  .pl.campan .fg { width: auto; max-width: none; height: 100%; right: auto; object-fit: fill; animation: campan 118s linear forwards; }
+  @keyframes campan { from { transform: translateX(var(--pan0, 0px)); } to { transform: translateX(var(--pan1, 0px)); } }
+  .pl.camdrift .fg { object-fit: cover; object-position: 50% 70%; animation: camdrift 118s ease-in-out forwards; }
+  .pl.camlive .fg { object-fit: cover; object-position: 50% 60%; animation: camlive 118s ease-in-out forwards; }
+  @keyframes camlive { from { transform: scale(1.05); } to { transform: scale(1.35) translate(-3%, 2%); } }
+  @keyframes camdrift { from { transform: scale(1.1) translateX(3%); } to { transform: scale(1.3) translateX(-4%); } }
   .pl.cam .fg { object-fit: cover; object-position: 50% 75%; transform: scale(1.1); transform-origin: 50% 80%; }   /* Canazei-webcams: fylder hele højden, siderne skæres fra, let zoomet ind på midten */   /* langsom zoom ind, når billedet kommer frem */
   @keyframes kb { from { transform: scale(1); } to { transform: scale(1.06); } }
   .cbg { position: absolute; top: -30px; right: -30px; bottom: -30px; left: -30px; width: calc(100% + 60px); height: calc(100% + 60px); object-fit: cover; filter: blur(24px) brightness(0.7); }
@@ -344,6 +360,7 @@
     <div class="wx" id="wxrows"></div>
   </div>
 
+  <div id="canazei"><div class="cz" id="cz0"></div><div class="cz" id="cz1"></div><div class="cz" id="cz2"></div><div class="cz" id="cz3"></div></div>
   <div id="bottom">
     <div class="cellb"><div class="frame" id="F0"><div class="pl"><img class="cbg" alt=""><img class="fg" alt="Familiebillede"></div><div class="pl"><img class="cbg" alt=""><img class="fg" alt="Familiebillede"></div><div class="pdate"></div><div class="sk" id="sk1"></div></div></div>
     <div class="cellb"><div class="frame" id="F1"><div class="pl"><img class="cbg" alt=""><img class="fg" alt="Familiebillede"></div><div class="pl"><img class="cbg" alt=""><img class="fg" alt="Familiebillede"></div><div class="pdate"></div></div></div>
@@ -1212,13 +1229,17 @@ ICONS.house = '<path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V21h14V9.5"/><path d
 // Lille webcambillede ved siden af snehøjden: Passo Pordoi (Panomax). Først i går kl. 12 fra arkivet – ellers det seneste billede.
 var CAM = { base: 'https://panodata.panomax.com/cams/1343/', latest: 'forcella_pordoi.jpg' };
 // Webcams i Canazei (Panomax, opdateres ca. hvert 10. minut). Vises på de 3 billedpladser, mens sne-indslaget står i båndet.
-// Webcams: hver plads prøver kilderne i rækkefølge.
-// Panomax-kameraet tager et billede hvert 10. minut. Det seneste tidspunkt findes ved at se, hvilket arkivbillede der findes
-// (cams/1343/ÅÅÅÅ/MM/DD/TT-MM-00_thumb.jpg). Er det seneste over 3 timer gammelt, bruges næste kilde.
-var CAMS = [   // venstre: pisterne · midten: byen · højre: toppen
-  [{ pano: 'belvedere_snowpark', elev: 'ca. 2.200 m' }, { sky: 3565, elev: 'ca. 2.200 m' }],   // familypark/funslope Belvedere · ellers Toè Belvedere
-  [{ sky: 1157, elev: '1.465 m' }, { pano: 'canazei_pecol', elev: '1.930 m' }],                 // Canazei by, Piazza Marconi · ellers Pecol
-  [{ pano: 'forcella_pordoi', elev: '2.950 m' }, { sky: 663, elev: '2.239 m' }]                 // Sass Pordoi · ellers Passo Pordoi
+// Webcams fra Canazei – vises på de 3 billedpladser, mens sne-indslaget står i båndet (ca. 2 min.):
+//   venstre: 360°-panorama fra Col dei Rossi (2.413 m), der langsomt panorerer hen over billedet
+//   midten:  byen (1.465 m) – skifter mellem 3 kameraer og henter et nyt billede hvert 20. sekund, så man ser folk, busser og sne
+//   højre:   toppen af Sass Pordoi (2.950 m) med en langsom kamerakørsel
+// Hver plads prøver kilderne i rækkefølge. Panomax bruges kun, hvis kameraet har taget et billede de seneste 3 timer.
+var TOWN_CAMS = [1157, 1067, 232];   // Piazza Marconi (busstoppestedet) · San Floriano-kirken · udsigt over byen
+var townIdx = 0;
+var CAMS = [
+  [{ pano360: true, elev: '2.413 m' }, { pano: 'belvedere_snowpark', elev: 'ca. 2.200 m' }, { sky: 3565, elev: 'ca. 2.200 m' }],
+  [{ town: true, elev: '1.465 m', live: true }, { pano: 'canazei_pecol', elev: '1.930 m' }],
+  [{ pano: 'forcella_pordoi', elev: '2.950 m', drift: true }, { sky: 663, elev: '2.239 m', live: true }]
 ];
 var CAMPICS = [null, null, null];
 function camWhen(d) {   // billedets egentlige tidspunkt: 'i dag kl. 15.40' · 'i går kl. 16.20' · '13/12 kl. 16.20'
@@ -1229,51 +1250,85 @@ function camWhen(d) {   // billedets egentlige tidspunkt: 'i dag kl. 15.40' · '
   if (k === dayKey(addDays(new Date(), -1))) return 'i går' + kl;
   return d.getDate() + '/' + (d.getMonth() + 1) + kl;
 }
-var panoLast = null;   // { at: Date, slot } – seneste Panomax-optagelse
+var panoLast = null;   // { slot, at: Date, path: 'ÅÅÅÅ/MM/DD/TT-MM-00' } – seneste Panomax-optagelse
 function panoTime(cb) {   // find seneste 10-minutters optagelse (prøver op til 3 timer tilbage)
   var s0 = Math.floor(Date.now() / 600000);
-  if (panoLast && panoLast.slot === s0) { cb(panoLast.at); return; }
+  if (panoLast && panoLast.slot === s0) { cb(panoLast); return; }
   var tryN = function (n) {
-    if (n > 18) { panoLast = { slot: s0, at: null }; cb(null); return; }
+    if (n > 18) { panoLast = { slot: s0, at: null }; cb(panoLast); return; }
     var t = new Date((s0 - n) * 600000);
-    var p = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Rome', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false }).format(t);   // 'ÅÅÅÅ-MM-DD TT:MM' i kameraets tid
-    var u = CAM.base + p.slice(0, 10).replace(/-/g, '/') + '/' + p.slice(11, 13) + '-' + p.slice(14, 16) + '-00_thumb.jpg';
+    var p = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Rome', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false }).format(t);
+    var path = p.slice(0, 10).replace(/-/g, '/') + '/' + p.slice(11, 13) + '-' + p.slice(14, 16) + '-00';
     var img = new Image();
-    img.onload = function () { panoLast = { slot: s0, at: t }; cb(t); };
+    img.onload = function () { panoLast = { slot: s0, at: t, path: path }; cb(panoLast); };
     img.onerror = function () { tryN(n + 1); };
-    img.src = u;
+    img.src = CAM.base + path + '_thumb.jpg';
   };
   tryN(0);
+}
+function skySrc(id, cb, fail) {   // et frisk billede fra SkylineWebcams: via Apps Script (med tidspunkt) – ellers direkte
+  call('getSkyCam', [KEY, TOKEN, id]).then(function (p) {
+    if (!p || !p.data) throw 0;
+    cb('data:' + p.mime + ';base64,' + p.data, p.time);
+  }).catch(function () { cb('https://cdn.skylinewebcams.com/live' + id + '.jpg?t=' + Date.now(), ''); });
 }
 function loadCam() {
   if (!snowActive()) return;
   var slot = Math.floor(Date.now() / 600000);
-  panoTime(function (pt) {
+  townIdx = (townIdx + 1) % TOWN_CAMS.length;   // byen: et nyt kamera hver gang
+  panoTime(function (pl) {
     CAMS.forEach(function (list, i) {
-      var tryImg = function (src, label, next) {
+      var tryImg = function (src, pic, next) {
         var img = new Image();
-        img.onload = function () { if (img.naturalWidth > 200) CAMPICS[i] = { src: src, label: label }; else next(); };
+        img.onload = function () { if (img.naturalWidth > 200) { pic.src = src; CAMPICS[i] = pic; } else next(); };
         img.onerror = next;
         img.src = src;
       };
       var step = function (n) {
-        var c = list[n]; if (!c) return;   // ingen kilde virker: behold det forrige billede
+        var c = list[n]; if (!c) return;   // ingen kilde virker: behold det forrige
         var next = function () { step(n + 1); };
-        if (c.pano) {
-          if (!pt) { next(); return; }   // ingen optagelse de seneste 3 timer: brug næste kilde
-          tryImg(CAM.base + c.pano + '.jpg?t=' + slot, c.elev + ' – ' + camWhen(pt), next);
+        if (c.pano360 || c.pano) {
+          if (!pl.at) { next(); return; }
+          var src = c.pano360 ? CAM.base + pl.path + '_default.jpg' : CAM.base + c.pano + '.jpg?t=' + slot;
+          tryImg(src, { label: c.elev + ' – ' + camWhen(pl.at), pan: !!c.pano360, drift: !!c.drift }, next);
           return;
         }
-        call('getSkyCam', [KEY, TOKEN, c.sky]).then(function (p) {
-          if (!p || !p.data) throw 0;
-          tryImg('data:' + p.mime + ';base64,' + p.data, c.elev + ' – ' + camWhen(p.time), next);
-        }).catch(function () {
-          tryImg('https://cdn.skylinewebcams.com/live' + c.sky + '.jpg?t=' + slot, c.elev + ' – seneste billede', next);
+        var id = c.town ? TOWN_CAMS[townIdx] : c.sky;
+        skySrc(id, function (src, time) {
+          tryImg(src, { label: c.elev + ' – ' + (c.live ? 'lige nu' : camWhen(time)), live: c.live ? id : 0 }, next);
         });
       };
       step(0);
     });
   });
+}
+var camRefresh = [0, 0, 0];
+function camStartLive(f, p) {   // nyt billede hvert 20. sekund, så længe webcammet står på pladsen
+  clearInterval(camRefresh[f]);
+  if (!p.live) return;
+  camRefresh[f] = setInterval(function () {
+    if (SHOWING[f] !== p.id) { clearInterval(camRefresh[f]); return; }
+    skySrc(p.live, function (src) {
+      var img = new Image();
+      img.onload = function () {
+        if (SHOWING[f] !== p.id) return;
+        var l = $('F' + f).querySelector('.pl.show'); if (!l) return;
+        l.querySelector('.fg').src = src; l.querySelector('.cbg').src = src;
+      };
+      img.src = src;
+    });
+  }, 20000);
+}
+function camStartPan(f, layer) {   // 360°-panorama: kør langsomt hen over billedet i de ca. 2 minutter
+  var img = layer.querySelector('.fg');
+  var go = function () {
+    var H = layer.clientHeight || img.clientHeight, W = layer.clientWidth;
+    var w = img.naturalWidth * H / img.naturalHeight;
+    var start = -Math.random() * Math.max(0, w - W - 1600);   // tilfældigt sted i panoramaet
+    img.style.setProperty('--pan0', start + 'px');
+    img.style.setProperty('--pan1', Math.max(-(w - W), start - 1400) + 'px');
+  };
+  if (img.complete && img.naturalWidth) go(); else img.onload = go;
 }
 function snowRow(v) {   // sne-linjen: nedtælling · webcam · top · dal (bruges i båndet og i aftenskemaet)
   var dleft = Math.round((new Date(SNOW_TRIP.depart + 'T12:00:00') - new Date()) / 86400000);
@@ -1348,7 +1403,7 @@ function renderStrip() {
   }).filter(Boolean);
   var wt = !bandMode ? wasteTomorrow() : null;   // kl. 17–20 aftenen før tømning: skraldespanden står fast i midten
   if (!kinds.length && !wt) return;
-  var key = wt ? 'waste' : kinds[stripIdx % kinds.length], v = wt || stripItem(key);
+  var key = wt ? 'waste' : stripKindAt(stripIdx, kinds), v = wt || stripItem(key);
   var seg = document.querySelector('.seg.one'), q = $('t0'), sub = $('s0'), lab = STRIP_KINDS[key].label;
   sub.className = 'sub'; sub.textContent = ''; sub.style.cssText = '';
   var oldRow = seg.querySelector('.snowrow'); if (oldRow) oldRow.remove(); seg.classList.remove('snow');   // sne-linjen vises kun ved sne-indslaget   // webcam vises kun ved sne-indslaget
@@ -1380,7 +1435,7 @@ function renderStrip() {
   $('l0').textContent = lab;
   $('i0').innerHTML = svg(STRIP_KINDS[key].icon, 33, 'currentColor', 2);
   var dots = $('dots'); dots.innerHTML = '';
-  if (!wt) kinds.forEach(function (k, i) { dots.appendChild(el('i', i === stripIdx % kinds.length ? 'on' : null)); });
+  if (!wt) kinds.forEach(function (k, i) { dots.appendChild(el('i', k === key ? 'on' : null)); });
   // samme stil hver gang – teksten skal være på én linje og bliver kun mindre, hvis den ikke kan være der
   // altid 2 linjer: teksten gøres mindre (ned til 23 px), indtil den kan være på én linje.
   // Er den stadig for lang, fylder teksten begge linjer, og linje 2 (fx hvem der har sagt det) sættes bag på.
@@ -1405,16 +1460,80 @@ function rotateStrip() {   // næste indslag: fader ud, skifter midt i billedern
 /* Ét fælles ur: billeder og bånd skifter på samme tid hvert 2. minut */
 var rotTimer = null;
 var eveSnow = false;   // om aftenen: hver anden gang nyheder, hver anden gang sne (kun 1/1–12/2)
+/* ===== Canazei-væggen ===== */
+var CZ_VIDEOS = [   // øverst: video – venstre Col dei Rossi 360° (2.413 m), højre feratel-video fra toppen af Sass Pordoi (2.950 m)
+  { src: 'https://canazei.panomax.com/', name: 'Col dei Rossi', elev: '2.413 m' },
+  { src: 'https://webtv.feratel.com/webtv/?c1=0&cam=6416&design=v5', name: 'Sass Pordoi', elev: '2.950 m' }
+];
+// nederst: billeder, der skifter hvert 10. sekund med blød overgang
+var TOWN_SEQ = [{ sky: 1157, name: 'Canazei by', elev: '1.465 m' }, { sky: 1067, name: 'San Floriano', elev: '1.465 m' }, { sky: 1157, name: 'Canazei by', elev: '1.465 m' }, { sky: 232, name: 'Canazei', elev: '1.465 m' }];
+var SKI_SEQ = [{ pano: 'belvedere_snowpark', name: 'Belvedere-pisterne', elev: 'ca. 2.200 m' }, { pano: 'col_dei_rossi', name: 'Col dei Rossi', elev: '2.413 m' },
+  { sky: 3565, name: 'Toè Belvedere', elev: 'ca. 2.200 m' }, { pano: 'canazei_pecol', name: 'Pecol', elev: '1.930 m' }];
+var czOn = false, czRound = 0, czTimer = 0, czStep = 0;
+function czFrame(box, v) {   // iframe, der fylder feltet helt ud (16:9, beskåret)
+  var W = box.clientWidth, H = box.clientHeight, w = W, hh = w * 9 / 16;
+  if (hh < H) { hh = H; w = hh * 16 / 9; }
+  box.innerHTML = '<iframe src="' + v.src + '" allow="autoplay; fullscreen" style="width:' + Math.ceil(w + 4) + 'px;height:' + Math.ceil(hh + 4) + 'px"></iframe>' +
+    '<div class="czl">' + v.name + ' · <b>' + v.elev + '</b></div>';
+}
+function czStill(boxId, it) {   // skift billede i et felt med en blød overgang
+  var box = $(boxId);
+  var show = function (src, when) {
+    var img = new Image();
+    img.onload = function () {
+      if (!czOn || img.naturalWidth < 200) return;
+      var n = document.createElement('img'); n.className = 'czi'; n.src = src;
+      box.insertBefore(n, box.querySelector('.czl'));
+      requestAnimationFrame(function () { n.classList.add('on'); });
+      var old = box.querySelectorAll('.czi'); for (var k = 0; k < old.length - 1; k++) (function (o) { o.classList.remove('on'); setTimeout(function () { o.remove(); }, 1600); })(old[k]);
+      box.querySelector('.czl').innerHTML = it.name + ' · <b>' + it.elev + '</b> · ' + when;
+    };
+    img.src = src;
+  };
+  if (it.pano) { if (panoLast && panoLast.at) show(CAM.base + it.pano + '.jpg?t=' + panoLast.slot, camWhen(panoLast.at)); return; }
+  skySrc(it.sky, function (src) { show(src, 'lige nu'); });
+}
+function czTick() {
+  czStill('cz2', TOWN_SEQ[czStep % TOWN_SEQ.length]);
+  czStill('cz3', SKI_SEQ[czStep % SKI_SEQ.length]);
+  czStep++;
+}
+function canazeiShow() {
+  if (czOn) return; czOn = true; czRound++;
+  czFrame($('cz0'), CZ_VIDEOS[0]);
+  czFrame($('cz1'), CZ_VIDEOS[1]);
+  $('cz2').innerHTML = '<div class="czl">Canazei by · <b>1.465 m</b></div>';
+  $('cz3').innerHTML = '<div class="czl">Pisterne</div>';
+  czStep = czRound;
+  panoTime(function () { czTick(); czTimer = setInterval(czTick, 10000); });
+  setTimeout(function () { $('canazei').classList.add('on'); }, 300);
+}
+function canazeiHide() {
+  if (!czOn) return; czOn = false; clearInterval(czTimer);
+  $('canazei').classList.remove('on');
+  setTimeout(function () { if (!czOn) ['cz0', 'cz1', 'cz2', 'cz3'].forEach(function (id) { $(id).innerHTML = ''; }); }, 1400);   // fjern videoerne igen
+}
+var SNOW_EVERY = 4;   // Canazei (sne + webcams) kommer hvert 4. skift – de andre indslag på skift imellem
+function stripKindAt(i, kinds) {
+  if (kinds.indexOf('snow') < 0) return kinds[i % kinds.length];
+  if (i % SNOW_EVERY === SNOW_EVERY - 1) return 'snow';
+  var others = kinds.filter(function (k) { return k !== 'snow'; });
+  if (!others.length) return 'snow';
+  var n = i - Math.floor((i + 1) / SNOW_EVERY);   // antal ikke-sne-skift før dette
+  return others[n % others.length];
+}
 function nextIsSnow() {   // vises sne-indslaget i det næste skift? (så kommer webcammet på den midterste billedplads)
   if (!snowActive() || !SNOW || !SNOW.top || wasteTomorrow()) return false;   // skraldespanden har forrang
   if (bandMode === 'evening') return eveSnow;
   if (bandMode) return false;
   var kinds = STRIP_SEGS.map(function (ks) { var k2 = ks.filter(hasItem); return k2.length ? k2[dayNo() % k2.length] : null; }).filter(Boolean);
-  return kinds.length > 0 && kinds[(stripIdx + 1) % kinds.length] === 'snow';
+  return kinds.length > 0 && stripKindAt(stripIdx + 1, kinds) === 'snow';
 }
 function rotateAll() {
   if (bandMode === 'evening' && snowActive()) eveSnow = !eveSnow;
-  if (photosStarted) showSet(nextIsSnow());
+  var sn = nextIsSnow();
+  if (sn && !bandMode && !document.body.classList.contains('night')) canazeiShow(); else canazeiHide();   // dagtimer: stor Canazei-væg
+  if (photosStarted) showSet(sn && !!bandMode);   // i skemaerne: webcams på billedpladserne som før
   rotateStrip();
   if (bandMode === 'evening' && snowActive()) renderMorning();
 }
@@ -1467,14 +1586,16 @@ function showSet(cam) {
   if (document.body.classList.contains('night') && SHOWING.some(Boolean)) return;   // om natten står billederne stille (men vises, hvis skærmen starter om natten)
   if (!nextSet) { prefetchSet(); return; }
   var ps = nextSet; nextSet = null;
-  if (cam) CAMPICS.forEach(function (c, i) { if (c) ps[i] = { id: 'cam' + i, src: c.src, cam: c.label }; });   // sne-indslag: 3 webcams fra Canazei
+  if (cam) CAMPICS.forEach(function (c, i) { if (c) ps[i] = { id: 'cam' + i + '-' + Date.now(), src: c.src, cam: c.label, pan: c.pan, drift: c.drift, live: c.live }; });   // sne-indslag: 3 webcams fra Canazei
   ps.forEach(function (p, f) {
     if (!p) return;
     var box = $('F' + f), layers = box.querySelectorAll('.pl'), cur = box.querySelector('.pl.show');
     var next = layers[0] === cur ? layers[1] : layers[0];
     next.querySelector('.cbg').src = p.src; next.querySelector('.fg').src = p.src;
-    next.classList.remove('zoom', 'cam'); void next.offsetWidth;   // start zoomen forfra
-    next.classList.add('show', p.cam ? 'cam' : 'zoom'); if (cur) cur.classList.remove('show');   // webcam: fast udsnit af midten   // fade ind / fade ud (det gamle billede beholder sin zoom)
+    next.classList.remove('zoom', 'cam', 'campan', 'camdrift'); void next.offsetWidth;   // start zoomen forfra
+    next.classList.add('show', p.pan ? 'campan' : p.drift ? 'camdrift' : p.live ? 'camlive' : p.cam ? 'cam' : 'zoom'); if (cur) cur.classList.remove('show');
+    if (p.pan) camStartPan(f, next);
+    camStartLive(f, p);   // webcam: fast udsnit af midten   // fade ind / fade ud (det gamle billede beholder sin zoom)
     box.querySelector('.pdate').textContent = p.cam || [photoDate(p.name, p.taken), p.place || ''].filter(Boolean).join(' – ');   // fx 'Marts 2026 – Ry' – det, der ikke vides, udelades
     SHOWING[f] = p.id;
   });
@@ -1768,7 +1889,7 @@ if (TOKEN) startData(); else showPin();
 var SLEIGH = {
   day: '12-24',            // kun juleaften (MM-DD)
   from: '01:00', to: '23:30',
-  everyMin: 20,            // en tur hvert 20. minut (3 gange i timen)
+  everyMin: 10,            // en tur hvert 10. minut (6 gange i timen)
   durMs: 16000             // hvor lang tid en tur tager
 };
 (function () {
@@ -1988,6 +2109,25 @@ function fwCheck() {   // nytårsaften: et show hvert 20. minut (forskudt 10 min
   fwLastRun = t; fwStart();
 }
 setInterval(fwCheck, 20000);
+</script>
+<script>
+/* Test af webcam-videoer: åbn skærmens adresse med ?webcamtest bagefter (fx på telefonen) */
+if (/webcamtest/.test(location.search)) {
+  var wt = document.createElement('div');
+  wt.style.cssText = 'position:fixed;inset:0;z-index:2147483647;background:#1d1a17;color:#eee;font:16px system-ui,sans-serif;overflow:auto;padding:16px';
+  var cams = [
+    ['1 · Sass Pordoi 2.950 m (feratel-video)', 'https://webtv.feratel.com/webtv/?c1=0&cam=6416&design=v5'],
+    ['2 · FlyingCam Val di Fassa (drone-video)', 'https://webtv.feratel.com/webtv/?cam=76415&design=v5&c1=0'],
+    ['3 · Col de Valvacin 2.358 m (feratel-video)', 'https://webtv.feratel.com/webtv/?c1=0&cam=6417&design=v5'],
+    ['4 · Canazei by, Piazza Marconi (SkylineWebcams)', 'https://www.skylinewebcams.com/webcam/italia/trentino-alto-adige/trento/canazei-piazza-marconi.html'],
+    ['5 · Panomax 360° Col dei Rossi', 'https://canazei.panomax.com/']
+  ];
+  wt.innerHTML = '<h2 style="margin:0 0 6px">Webcam-test</h2><p style="margin:0 0 14px;color:#bbb">Skriv til Claude, hvilke felter der viser video eller billede, og hvilke der er tomme/grå eller viser en fejl – og om der er lyd.</p>' +
+    '<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:14px">' +
+    cams.map(function (c) { return '<div style="background:#000;border-radius:10px;overflow:hidden"><iframe src="' + c[1] + '" allow="autoplay; fullscreen" style="width:100%;aspect-ratio:16/9;border:0;display:block"></iframe><div style="padding:8px 10px">' + c[0] + '</div></div>'; }).join('') + '</div>';
+  document.addEventListener('DOMContentLoaded', function () { document.body.appendChild(wt); });
+  if (document.body) document.body.appendChild(wt);
+}
 </script>
 </body>
 </html>
