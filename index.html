@@ -1408,6 +1408,7 @@ function renderStrip() {
   var wt = !bandMode ? wasteTomorrow() : null;   // kl. 17–20 aftenen før tømning: skraldespanden står fast i midten
   if (!kinds.length && !wt) return;
   var key = wt ? 'waste' : stripKindAt(stripIdx, kinds), v = wt || stripItem(key);
+  if (key === 'snow' && v && !bandMode) canazeiShow(); else canazeiHide();   // sne i båndet = altid Canazei-webcams i bunden – og kun da
   var seg = document.querySelector('.seg.one'), q = $('t0'), sub = $('s0'), lab = STRIP_KINDS[key].label;
   sub.className = 'sub'; sub.textContent = ''; sub.style.cssText = '';
   var oldRow = seg.querySelector('.snowrow'); if (oldRow) oldRow.remove(); seg.classList.remove('snow');   // sne-linjen vises kun ved sne-indslaget   // webcam vises kun ved sne-indslaget
@@ -1470,12 +1471,11 @@ var CZ_VIDEOS = [   // øverst: video – venstre Col dei Rossi 360° (2.413 m),
   { src: 'https://webtv.feratel.com/webtv/?c1=0&cam=6416&design=v5', name: 'Sass Pordoi', elev: '2.950 m' }
 ];
 // midten: billeder, der skifter hvert 10. sekund med blød overgang – skiftevis byen og pisterne
-var MID_SEQ = [
-  { sky: 1157, name: 'Canazei by', elev: '1.465 m' }, { pano: 'belvedere_snowpark', name: 'Belvedere-pisterne', elev: 'ca. 2.200 m' },
-  { sky: 1067, name: 'San Floriano', elev: '1.465 m' }, { pano: 'col_dei_rossi', name: 'Col dei Rossi', elev: '2.413 m' },
-  { sky: 1157, name: 'Canazei by', elev: '1.465 m' }, { sky: 3565, name: 'Toè Belvedere', elev: 'ca. 2.200 m' },
-  { sky: 232, name: 'Canazei', elev: '1.465 m' }, { pano: 'canazei_pecol', name: 'Pecol', elev: '1.930 m' }
-];
+var MID_SEQ = [   // højre: byen og under 2.000 m
+  { sky: 1157, name: 'Canazei by', elev: '1.465 m' }, { sky: 1067, name: 'San Floriano', elev: '1.465 m' },
+  { sky: 1157, name: 'Canazei by', elev: '1.465 m' }, { pano: 'canazei_pecol', name: 'Pecol', elev: '1.930 m' },
+  { sky: 232, name: 'Canazei', elev: '1.465 m' }
+]
 var czOn = false, czRound = 0, czTimer = 0, czStep = 0;
 function czFrame(box, v) {   // iframe, der fylder feltet helt ud (16:9, beskåret)
   var W = box.clientWidth, H = box.clientHeight, w = W, hh = w * 9 / 16;
@@ -1510,8 +1510,8 @@ function czTick() {
 }
 function canazeiShow() {
   if (czOn) return; czOn = true; czRound++;
-  czFrame($('cz0'), CZ_VIDEOS[0]);   // venstre: Col dei Rossi 2.413 m (video)
-  czFrame($('cz1'), CZ_VIDEOS[1]);   // midten: toppen af Sass Pordoi 2.950 m (video)
+  czFrame($('cz0'), CZ_VIDEOS[1]);   // venstre: højest – toppen af Sass Pordoi 2.950 m (video)
+  czFrame($('cz1'), CZ_VIDEOS[0]);   // midten: 2.000–2.500 m – Col dei Rossi 2.413 m (video)
   $('cz2').innerHTML = '<div class="czl">Canazei · <b>1.465 m</b></div>';   // højre: byen og pisterne
   czStep = (czRound * 2) % MID_SEQ.length;   // start med byen
   panoTime(function () { czTick(); czTimer = setInterval(czTick, 10000); });
@@ -1541,7 +1541,6 @@ function nextIsSnow() {   // vises sne-indslaget i det næste skift? (så kommer
 function rotateAll() {
   if (bandMode === 'evening' && snowActive()) eveSnow = !eveSnow;
   var sn = nextIsSnow();
-  if (sn && !bandMode && !document.body.classList.contains('night')) canazeiShow(); else canazeiHide();   // dagtimer: stor Canazei-væg
   if (photosStarted) showSet(sn && !!bandMode);   // i skemaerne: webcams på billedpladserne som før
   rotateStrip();
   if (bandMode === 'evening' && snowActive()) renderMorning();
