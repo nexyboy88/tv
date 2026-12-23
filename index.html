@@ -211,12 +211,16 @@
 
   /* ===== Bunden: 3 familiebilleder fra Google Fotos ===== */
   /* Canazei-væggen: 3 store webcams uden rammer i bunden, mens sne-indslaget står i båndet */
-  #canazei { position: absolute; left: 0; right: 0; top: 606px; bottom: 0; z-index: 30; display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: 1fr 1fr; gap: 4px; background: #0c0b0a; opacity: 0; pointer-events: none; transition: opacity 1.2s; }
+  #canazei { position: absolute; left: 0; right: 0; top: 606px; bottom: 0; z-index: 30; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; padding: 0 16px; align-items: center; background: #0c0b0a; opacity: 0; pointer-events: none; transition: opacity 1.2s; }
   #canazei.on { opacity: 1; }
-  #canazei .cz { position: relative; overflow: hidden; background: #0c0b0a; }
+  #canazei .cz { position: relative; overflow: hidden; background: #000; width: 100%; aspect-ratio: 16 / 9; border-radius: 10px; }   /* alt i 16:9 – ingen beskæring eller strækning */
   #canazei iframe { position: absolute; top: 50%; left: 50%; border: 0; transform: translate(-50%, -50%); }
   #canazei .czi { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; transition: opacity 1.5s; animation: czzoom 20s ease-in-out infinite alternate; }
   #canazei .czi.on { opacity: 1; }
+  #canazei .czfit { animation: none; }
+  #canazei .czfit .czb { position: absolute; inset: -20px; width: calc(100% + 40px); height: calc(100% + 40px); object-fit: cover; filter: blur(18px) brightness(.55); }
+  #canazei .czfit .czf { position: absolute; top: 0; bottom: 0; left: 50%; height: 100%; aspect-ratio: 16 / 9; transform: translateX(-50%); object-fit: cover; animation: czzoom2 20s ease-in-out infinite alternate; box-shadow: 0 0 30px rgba(0,0,0,.5); }
+  @keyframes czzoom2 { from { transform: translateX(-50%) scale(1); } to { transform: translateX(-50%) scale(1.06); } }
   @keyframes czzoom { from { transform: scale(1.04); } to { transform: scale(1.22) translate(-2%, 1%); } }
   #canazei .czl { position: absolute; left: 12px; bottom: 12px; z-index: 2; padding: 5px 12px; border-radius: 9px; background: rgba(0,0,0,.62); color: #fff; font-size: 19px; font-weight: 600; }
   #canazei .czl b { color: var(--accent); font-weight: 800; }
@@ -360,7 +364,7 @@
     <div class="wx" id="wxrows"></div>
   </div>
 
-  <div id="canazei"><div class="cz" id="cz0"></div><div class="cz" id="cz1"></div><div class="cz" id="cz2"></div><div class="cz" id="cz3"></div></div>
+  <div id="canazei"><div class="cz" id="cz0"></div><div class="cz" id="cz1"></div><div class="cz" id="cz2"></div></div>
   <div id="bottom">
     <div class="cellb"><div class="frame" id="F0"><div class="pl"><img class="cbg" alt=""><img class="fg" alt="Familiebillede"></div><div class="pl"><img class="cbg" alt=""><img class="fg" alt="Familiebillede"></div><div class="pdate"></div><div class="sk" id="sk1"></div></div></div>
     <div class="cellb"><div class="frame" id="F1"><div class="pl"><img class="cbg" alt=""><img class="fg" alt="Familiebillede"></div><div class="pl"><img class="cbg" alt=""><img class="fg" alt="Familiebillede"></div><div class="pdate"></div></div></div>
@@ -1465,16 +1469,19 @@ var CZ_VIDEOS = [   // øverst: video – venstre Col dei Rossi 360° (2.413 m),
   { src: 'https://canazei.panomax.com/', name: 'Col dei Rossi', elev: '2.413 m' },
   { src: 'https://webtv.feratel.com/webtv/?c1=0&cam=6416&design=v5', name: 'Sass Pordoi', elev: '2.950 m' }
 ];
-// nederst: billeder, der skifter hvert 10. sekund med blød overgang
-var TOWN_SEQ = [{ sky: 1157, name: 'Canazei by', elev: '1.465 m' }, { sky: 1067, name: 'San Floriano', elev: '1.465 m' }, { sky: 1157, name: 'Canazei by', elev: '1.465 m' }, { sky: 232, name: 'Canazei', elev: '1.465 m' }];
-var SKI_SEQ = [{ pano: 'belvedere_snowpark', name: 'Belvedere-pisterne', elev: 'ca. 2.200 m' }, { pano: 'col_dei_rossi', name: 'Col dei Rossi', elev: '2.413 m' },
-  { sky: 3565, name: 'Toè Belvedere', elev: 'ca. 2.200 m' }, { pano: 'canazei_pecol', name: 'Pecol', elev: '1.930 m' }];
+// midten: billeder, der skifter hvert 10. sekund med blød overgang – skiftevis byen og pisterne
+var MID_SEQ = [
+  { sky: 1157, name: 'Canazei by', elev: '1.465 m' }, { pano: 'belvedere_snowpark', name: 'Belvedere-pisterne', elev: 'ca. 2.200 m' },
+  { sky: 1067, name: 'San Floriano', elev: '1.465 m' }, { pano: 'col_dei_rossi', name: 'Col dei Rossi', elev: '2.413 m' },
+  { sky: 1157, name: 'Canazei by', elev: '1.465 m' }, { sky: 3565, name: 'Toè Belvedere', elev: 'ca. 2.200 m' },
+  { sky: 232, name: 'Canazei', elev: '1.465 m' }, { pano: 'canazei_pecol', name: 'Pecol', elev: '1.930 m' }
+];
 var czOn = false, czRound = 0, czTimer = 0, czStep = 0;
 function czFrame(box, v) {   // iframe, der fylder feltet helt ud (16:9, beskåret)
   var W = box.clientWidth, H = box.clientHeight, w = W, hh = w * 9 / 16;
   if (hh < H) { hh = H; w = hh * 16 / 9; }
   box.innerHTML = '<iframe src="' + v.src + '" allow="autoplay; fullscreen" style="width:' + Math.ceil(w + 4) + 'px;height:' + Math.ceil(hh + 4) + 'px"></iframe>' +
-    '<div class="czl">' + v.name + ' · <b>' + v.elev + '</b></div>';
+    '<div class="czl">Canazei · <b>' + v.elev + '</b></div>';
 }
 function czStill(boxId, it) {   // skift billede i et felt med en blød overgang
   var box = $(boxId);
@@ -1482,36 +1489,38 @@ function czStill(boxId, it) {   // skift billede i et felt med en blød overgang
     var img = new Image();
     img.onload = function () {
       if (!czOn || img.naturalWidth < 200) return;
-      var n = document.createElement('img'); n.className = 'czi'; n.src = src;
+      var n;
+      if (it.fit) {   // byen: billedet i sine rigtige proportioner, med en sløret udgave af det samme bag ved
+        n = document.createElement('div'); n.className = 'czi czfit';
+        n.innerHTML = '<img class="czb" src="' + src + '"><img class="czf" src="' + src + '">';
+      } else { n = document.createElement('img'); n.className = 'czi'; n.src = src; }
       box.insertBefore(n, box.querySelector('.czl'));
       requestAnimationFrame(function () { n.classList.add('on'); });
       var old = box.querySelectorAll('.czi'); for (var k = 0; k < old.length - 1; k++) (function (o) { o.classList.remove('on'); setTimeout(function () { o.remove(); }, 1600); })(old[k]);
-      box.querySelector('.czl').innerHTML = it.name + ' · <b>' + it.elev + '</b> · ' + when;
+      box.querySelector('.czl').innerHTML = 'Canazei · <b>' + it.elev + '</b> · ' + when;
     };
     img.src = src;
   };
   if (it.pano) { if (panoLast && panoLast.at) show(CAM.base + it.pano + '.jpg?t=' + panoLast.slot, camWhen(panoLast.at)); return; }
-  skySrc(it.sky, function (src) { show(src, 'lige nu'); });
+  skySrc(it.sky, function (src, time) { show(src, time ? camWhen(time) : 'lige nu'); });   // billedets eget tidspunkt, når det kendes
 }
 function czTick() {
-  czStill('cz2', TOWN_SEQ[czStep % TOWN_SEQ.length]);
-  czStill('cz3', SKI_SEQ[czStep % SKI_SEQ.length]);
+  czStill('cz2', MID_SEQ[czStep % MID_SEQ.length]);
   czStep++;
 }
 function canazeiShow() {
   if (czOn) return; czOn = true; czRound++;
-  czFrame($('cz0'), CZ_VIDEOS[0]);
-  czFrame($('cz1'), CZ_VIDEOS[1]);
-  $('cz2').innerHTML = '<div class="czl">Canazei by · <b>1.465 m</b></div>';
-  $('cz3').innerHTML = '<div class="czl">Pisterne</div>';
-  czStep = czRound;
+  czFrame($('cz0'), CZ_VIDEOS[0]);   // venstre: Col dei Rossi 2.413 m (video)
+  czFrame($('cz1'), CZ_VIDEOS[1]);   // midten: toppen af Sass Pordoi 2.950 m (video)
+  $('cz2').innerHTML = '<div class="czl">Canazei · <b>1.465 m</b></div>';   // højre: byen og pisterne
+  czStep = (czRound * 2) % MID_SEQ.length;   // start med byen
   panoTime(function () { czTick(); czTimer = setInterval(czTick, 10000); });
   setTimeout(function () { $('canazei').classList.add('on'); }, 300);
 }
 function canazeiHide() {
   if (!czOn) return; czOn = false; clearInterval(czTimer);
   $('canazei').classList.remove('on');
-  setTimeout(function () { if (!czOn) ['cz0', 'cz1', 'cz2', 'cz3'].forEach(function (id) { $(id).innerHTML = ''; }); }, 1400);   // fjern videoerne igen
+  setTimeout(function () { if (!czOn) ['cz0', 'cz1', 'cz2'].forEach(function (id) { $(id).innerHTML = ''; }); }, 1400);   // fjern videoerne igen
 }
 var SNOW_EVERY = 4;   // Canazei (sne + webcams) kommer hvert 4. skift – de andre indslag på skift imellem
 function stripKindAt(i, kinds) {
